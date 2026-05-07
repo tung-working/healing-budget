@@ -1,0 +1,20 @@
+{
+  "name": "收支小本本",
+  "short_name": "小本本",
+  "description": "簡單記帳，輕鬆生活",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7F2",
+  "theme_color": "#F5A5A5",
+  "lang": "zh-TW",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

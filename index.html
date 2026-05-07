@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#FAF7F2" />
+<title>收支小本本</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<!-- LXGW WenKai TC：繁體中文手寫風（只給標題/小標用，不影響數字易讀性） -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-tc-webfont/style.css" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============== 首頁 ============== -->
+  <div class="view active" data-view="home">
+    <div class="page-head">
+      <div>
+        <div class="page-title">收支小本本</div>
+      </div>
+      <button class="icon-btn" id="btnGoProfile" aria-label="設定">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 8h.01M6 12h.01M6 16h.01M10 8h8M10 12h8M10 16h8"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="greet-card">
+      <div class="greet-text">
+        <span id="greetMain">早安，今天也要好好記帳喔！</span>
+        <small id="greetSub">慢慢記、慢慢存</small>
+      </div>
+      <!-- 吉祥物 -->
+      <div class="mascot-slot has-image" id="mascotSlot">
+        <img src="img/cat-mascot.png" alt="" />
+      </div>
+    </div>
+
+    <!-- 錢包切換 -->
+    <div class="wallet-chips" id="homeWalletChips"></div>
+
+    <!-- 今日 -->
+    <div class="today-row">
+      <div class="today-card income">
+        <div class="lbl">今日收入</div>
+        <div class="val">$<span id="todayIncome">0</span></div>
+      </div>
+      <div class="today-card expense">
+        <div class="lbl">今日支出</div>
+        <div class="val">$<span id="todayExpense">0</span></div>
+      </div>
+    </div>
+
+    <!-- 餘額 -->
+    <div class="balance-card">
+      <div class="balance-head">
+        <span class="lbl">目前餘額</span>
+        <button class="eye" id="btnToggleEye" aria-label="切換隱藏">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+      <div class="balance-val" id="balanceVal">$0</div>
+      <div class="deco">🌱</div>
+    </div>
+
+    <!-- 月度總覽 + 預算 -->
+    <div class="month-card" id="monthCardClickable">
+      <div class="month-head">
+        <div class="month-title">本月總覽 <small id="monthRange"></small></div>
+        <span class="month-arrow">›</span>
+      </div>
+      <div class="month-stats">
+        <div class="month-stat income">
+          <div class="lbl">收入</div>
+          <div class="val">$<span id="mIncome">0</span></div>
+        </div>
+        <div class="month-stat expense">
+          <div class="lbl">支出</div>
+          <div class="val">$<span id="mExpense">0</span></div>
+        </div>
+        <div class="month-stat save">
+          <div class="lbl">存下來</div>
+          <div class="val">$<span id="mSave">0</span></div>
+        </div>
+      </div>
+      <div class="budget-bar-wrap" id="budgetWrap" style="display:none">
+        <div class="budget-bar-head">
+          <span class="lbl">預算進度</span>
+          <span class="val" id="budgetPct">0%</span>
+        </div>
+        <div class="budget-bar"><div class="fill" id="budgetFill"></div></div>
+      </div>
+    </div>
+
+    <!-- 快速記錄 -->
+    <div class="quick-row">
+      <div class="section-label">快速記錄</div>
+      <div class="quick-grid">
+        <button class="quick-btn income" data-quick="income">
+          <span class="ico">＋</span>
+          <span class="lbl">收入</span>
+        </button>
+        <button class="quick-btn expense" data-quick="expense">
+          <span class="ico">－</span>
+          <span class="lbl">支出</span>
+        </button>
+        <button class="quick-btn transfer" data-quick="transfer">
+          <span class="ico">⇄</span>
+          <span class="lbl">轉帳</span>
+        </button>
+        <button class="quick-btn budget" data-quick="budget">
+          <span class="ico">◐</span>
+          <span class="lbl">預算</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 最近交易 -->
+    <div class="quick-row" style="margin-top:0">
+      <div class="section-label">
+        最近交易
+        <span class="more" id="goAllRecords">查看全部 ›</span>
+      </div>
+      <div class="tx-card" id="recentList"></div>
+    </div>
+  </div>
+
+  <!-- ============== 日曆頁 ============== -->
+  <div class="view" data-view="calendar">
+    <div class="page-head">
+      <div class="page-title">日曆</div>
+      <button class="icon-btn" id="btnCalGoToday" aria-label="跳到今天">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="month-bar">
+      <button class="month-bar-arrow" id="btnCalPrev" aria-label="上個月">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6 L9 12 L15 18"/></svg>
+      </button>
+      <button class="month-bar-label" id="btnCalMonthPicker">—</button>
+      <button class="month-bar-arrow" id="btnCalNext" aria-label="下個月">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 L15 12 L9 18"/></svg>
+      </button>
+    </div>
+
+    <div class="cal-card">
+      <div class="cal-week">
+        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <div class="cal-day-detail">
+      <div class="cal-day-head">
+        <span id="calDayLabel">—</span>
+        <span class="total" id="calDayTotal">$0</span>
+      </div>
+      <div class="tx-card" id="calDayList"></div>
+    </div>
+  </div>
+
+  <!-- ============== 報表頁 ============== -->
+  <div class="view" data-view="reports">
+    <div class="page-head">
+      <div class="page-title">報表</div>
+      <button class="icon-btn" id="btnReportInfo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="13"/>
+          <line x1="12" y1="16" x2="12" y2="16.01"/>
+        </svg>
+      </button>
+    </div>
+
+    <div style="margin: 0 16px 12px; text-align:center; font-size: 13px; color: var(--ink-soft); font-weight: 600;">
+      <span id="reportRange">—</span> ›
+    </div>
+
+    <div class="report-stats-3">
+      <div class="report-stat income">
+        <div class="lbl">總收入</div>
+        <div class="val">$<span id="rIncome">0</span></div>
+        <div class="ico">💰</div>
+      </div>
+      <div class="report-stat expense">
+        <div class="lbl">總支出</div>
+        <div class="val">$<span id="rExpense">0</span></div>
+        <div class="ico">💸</div>
+      </div>
+      <div class="report-stat save">
+        <div class="lbl">本月存下來</div>
+        <div class="val">$<span id="rSave">0</span></div>
+        <div class="ico">🐷</div>
+      </div>
+    </div>
+
+    <div class="report-card">
+      <div class="month-head" style="margin-bottom: 12px">
+        <div class="month-title">支出分類比例</div>
+      </div>
+      <div class="donut-row">
+        <div class="donut-svg">
+          <svg viewBox="0 0 100 100" id="donutSvg"></svg>
+          <div class="center-lbl">總支出<strong id="donutTotal">$0</strong></div>
+        </div>
+        <div class="donut-legend" id="donutLegend"></div>
+      </div>
+    </div>
+
+    <div class="report-card">
+      <div class="month-head" style="margin-bottom: 4px">
+        <div class="month-title">支出趨勢</div>
+        <div class="report-period-toggle" id="trendToggle">
+          <button data-period="day">日</button>
+          <button data-period="week">週</button>
+          <button class="active" data-period="month">月</button>
+        </div>
+      </div>
+      <div class="bar-chart" id="barChart"></div>
+    </div>
+  </div>
+
+  <!-- ============== 我的頁 ============== -->
+  <div class="view" data-view="profile">
+    <div class="page-head">
+      <div class="page-title">我的</div>
+    </div>
+
+    <div class="section-title">資料備份</div>
+    <div class="backup-status" id="backupStatus"></div>
+    <button class="menu-action primary-action" id="btnBackupJSON">💾　備份我的小本本</button>
+    <button class="menu-action" id="btnRestoreJSON">📂　還原我的小本本</button>
+
+    <div class="section-title">我的錢包</div>
+    <div class="profile-card" id="walletEdit"></div>
+
+    <div class="section-title">分類</div>
+    <div class="profile-card" id="tagEdit"></div>
+
+    <div class="section-title">更多</div>
+    <div class="profile-card">
+      <div class="profile-row" id="rowGoLoans">
+        <div class="lead">💳</div>
+        <div class="name">借貸紀錄<small id="loanSummary">尚無借貸</small></div>
+        <div class="trail">›</div>
+      </div>
+      <div class="profile-row" id="rowSetBudget">
+        <div class="lead">🎯</div>
+        <div class="name">月預算<small id="budgetSummary">尚未設定</small></div>
+        <div class="trail">›</div>
+      </div>
+      <div class="profile-row" id="rowAbout">
+        <div class="lead">💌</div>
+        <div class="name">關於 收支小本本<small>v2.0 · 簡單記帳，輕鬆生活</small></div>
+        <div class="trail">›</div>
+      </div>
+    </div>
+
+    <button class="menu-action danger" id="btnClear">🗑　清除全部資料</button>
+
+    <div class="dialog-foot-note">
+      資料目前只存在這支手機裡。<br/>
+      記得偶爾備份，換手機也不用擔心記錄不見。
+    </div>
+  </div>
+</div>
+
+<!-- ============== Bottom Nav ============== -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-nav="home">
+    <span class="icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12l9-9 9 9"/><path d="M5 10v10h14V10"/>
+      </svg>
+    </span>
+    <span>首頁</span>
+  </button>
+  <button class="nav-item" data-nav="calendar">
+    <span class="icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2"/>
+        <line x1="16" y1="2" x2="16" y2="6"/>
+        <line x1="8" y1="2" x2="8" y2="6"/>
+        <line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+    </span>
+    <span>日曆</span>
+  </button>
+  <button class="nav-item nav-fab" data-nav="add">
+    <span class="icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </span>
+  </button>
+  <button class="nav-item" data-nav="reports">
+    <span class="icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 11-9-9v9z"/><path d="M21 12A9 9 0 0012 3v9h9z" fill="currentColor" fill-opacity="0.2"/>
+      </svg>
+    </span>
+    <span>報表</span>
+  </button>
+  <button class="nav-item" data-nav="profile">
+    <span class="icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/>
+        <path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>
+      </svg>
+    </span>
+    <span>我的</span>
+  </button>
+</nav>
+
+<!-- ============== Dialog: 新增 / 編輯 ============== -->
+<div class="dialog-bg" id="dlgEntry">
+  <div class="dialog">
+    <div class="dialog-head">
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="title" id="entryTitle">新增記錄</div>
+      <button class="dialog-close" id="btnDelete" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6l-2 14H7L5 6"/>
+          <path d="M10 11v6M14 11v6"/>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+
+      <!-- 收/支 toggle -->
+      <div class="io-toggle" id="typeToggle">
+        <button data-type="expense" class="expense active">支出</button>
+        <button data-type="income" class="income">收入</button>
+      </div>
+
+      <!-- 金額 -->
+      <div class="amount-card">
+        <div>
+          <div class="lbl">金額</div>
+          <div class="val expense" id="calcDisplay">$0</div>
+        </div>
+        <div class="calc-icon" id="btnToggleCalc">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="18" rx="2"/>
+            <line x1="8" y1="7" x2="16" y2="7"/>
+            <circle cx="8" cy="12" r="0.5" fill="currentColor"/>
+            <circle cx="12" cy="12" r="0.5" fill="currentColor"/>
+            <circle cx="16" cy="12" r="0.5" fill="currentColor"/>
+            <circle cx="8" cy="16" r="0.5" fill="currentColor"/>
+            <circle cx="12" cy="16" r="0.5" fill="currentColor"/>
+            <circle cx="16" cy="16" r="0.5" fill="currentColor"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 分類 grid -->
+      <div class="cat-section">
+        <div class="section-label">分類</div>
+        <div class="cat-grid" id="tagGrid"></div>
+      </div>
+
+      <!-- 錢包 -->
+      <div class="wallet-chips" id="entryWalletChips"></div>
+
+      <!-- 日期 -->
+      <div class="form-row" id="entryDateRow">
+        <div class="lead">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+        </div>
+        <input id="inDate" type="date" />
+        <span class="trail">›</span>
+      </div>
+
+      <!-- 備註 -->
+      <div class="form-row" id="entryNoteRow">
+        <div class="lead">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4v16h16v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </div>
+        <input id="inNote" type="text" placeholder="可輸入備註..." maxlength="50" />
+        <span class="trail" id="noteCount">0/50</span>
+      </div>
+
+      <!-- 計算機（預設收起，點上方計算機 icon 展開） -->
+      <div class="calc-pad" id="calcPad" style="display:none">
+        <button class="calc-key" data-k="7">7</button>
+        <button class="calc-key" data-k="8">8</button>
+        <button class="calc-key" data-k="9">9</button>
+        <button class="calc-key fn fn-clear" data-k="AC">AC</button>
+        <button class="calc-key" data-k="4">4</button>
+        <button class="calc-key" data-k="5">5</button>
+        <button class="calc-key" data-k="6">6</button>
+        <button class="calc-key op" data-k="+">+</button>
+        <button class="calc-key" data-k="1">1</button>
+        <button class="calc-key" data-k="2">2</button>
+        <button class="calc-key" data-k="3">3</button>
+        <button class="calc-key op" data-k="-">−</button>
+        <button class="calc-key" data-k=".">.</button>
+        <button class="calc-key" data-k="0">0</button>
+        <button class="calc-key" data-k="00">00</button>
+        <button class="calc-key fn-clear" data-k="DEL">⌫</button>
+      </div>
+
+      <button class="btn-primary" id="btnSave">儲存記錄</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 新增分類 ============== -->
+<div class="dialog-bg" id="dlgNewTag">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:32px"></span>
+      <div class="title">新增分類</div>
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="form-row" style="margin-top:8px">
+        <input id="newTagName" type="text" placeholder="分類名稱（例如：菜錢）" maxlength="6" />
+      </div>
+      <div class="emoji-cat-tabs" id="emojiCatTabs"></div>
+      <div class="emoji-grid" id="emojiGrid"></div>
+      <button class="btn-primary" id="btnNewTagSave">建立分類</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 月份選擇 ============== -->
+<div class="dialog-bg" id="dlgMonth">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:32px"></span>
+      <div class="title">選擇月份</div>
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="month-grid" id="monthList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 設定預算 ============== -->
+<div class="dialog-bg" id="dlgBudget">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:32px"></span>
+      <div class="title">設定月預算</div>
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p style="text-align:center; font-size:13px; color: var(--ink-soft); margin: 0 20px 14px;">
+        每月設定一個支出上限<br/>記帳時就能看到「還剩多少」
+      </p>
+      <div class="form-row">
+        <div class="lead">🎯</div>
+        <input id="inBudget" type="number" inputmode="decimal" placeholder="例如：30000" min="0" />
+        <span class="trail">元 / 月</span>
+      </div>
+      <button class="btn-primary" id="btnSaveBudget">儲存預算</button>
+      <button class="btn-secondary danger" id="btnClearBudget">取消預算</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 借貸列表 ============== -->
+<div class="dialog-bg" id="dlgLoans">
+  <div class="dialog">
+    <div class="dialog-head">
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="title">借貸紀錄</div>
+      <button class="icon-btn" id="btnNewLoan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+
+      <!-- 總覽 -->
+      <div class="loan-summary">
+        <div class="loan-sum-card lend">
+          <div class="lbl">借出去</div>
+          <div class="val">$<span id="totalLent">0</span></div>
+        </div>
+        <div class="loan-sum-card borrow">
+          <div class="lbl">借進來</div>
+          <div class="val">$<span id="totalBorrowed">0</span></div>
+        </div>
+      </div>
+
+      <!-- Tab -->
+      <div class="loan-tabs" id="loanTabs">
+        <button class="loan-tab active" data-status="active">進行中 <span id="loanCountActive">0</span></button>
+        <button class="loan-tab" data-status="closed">已結清 <span id="loanCountClosed">0</span></button>
+      </div>
+
+      <!-- 列表 -->
+      <div id="loanList"></div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 新增借貸 / 編輯借貸 ============== -->
+<div class="dialog-bg" id="dlgLoanForm">
+  <div class="dialog">
+    <div class="dialog-head">
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="title" id="loanFormTitle">新增借貸</div>
+      <button class="dialog-close" id="btnDeleteLoan" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6l-2 14H7L5 6"/>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <!-- 借出 / 借入 toggle -->
+      <div class="io-toggle">
+        <button id="ldLend" class="active income" data-direction="lend">📤 借給別人</button>
+        <button id="ldBorrow" class="expense" data-direction="borrow">📥 跟別人借</button>
+      </div>
+
+      <div class="form-row">
+        <div class="lead">👤</div>
+        <input id="lnCounter" type="text" placeholder="對方名字 / 銀行" maxlength="12" />
+      </div>
+      <div class="form-row">
+        <div class="lead">💰</div>
+        <input id="lnTotal" type="number" inputmode="decimal" placeholder="總金額" min="1" />
+        <span class="trail">元</span>
+      </div>
+      <div class="form-row">
+        <div class="lead">📅</div>
+        <input id="lnDate" type="date" />
+      </div>
+      <div class="form-row">
+        <div class="lead">📝</div>
+        <input id="lnNote" type="text" placeholder="備註（例如：房貸、緊急借）" maxlength="20" />
+      </div>
+
+      <button class="btn-primary" id="btnSaveLoan">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 借貸明細（含還款歷程） ============== -->
+<div class="dialog-bg" id="dlgLoanDetail">
+  <div class="dialog">
+    <div class="dialog-head">
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="title" id="loanDetailTitle">借貸明細</div>
+      <button class="icon-btn" id="btnEditLoan" aria-label="編輯">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 4H4v16h16v-7"/>
+          <path d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div id="loanDetailHeader" class="loan-detail-head"></div>
+      <div class="section-label" style="margin: 0 20px 6px">還款歷程</div>
+      <div id="loanRepaymentList"></div>
+      <button class="btn-primary" id="btnAddRepayment">＋ 新增還款</button>
+      <button class="btn-secondary" id="btnCloseLoan">標記已結清</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 新增還款 ============== -->
+<div class="dialog-bg" id="dlgRepayment">
+  <div class="dialog">
+    <div class="dialog-head">
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="title" id="repayTitle">新增還款</div>
+      <span style="width:32px"></span>
+    </div>
+    <div class="dialog-body">
+      <p style="text-align:center; font-size:13px; color: var(--ink-soft); margin: 0 20px 14px;" id="repayHint"></p>
+      <div class="form-row">
+        <div class="lead">💰</div>
+        <input id="rpAmount" type="number" inputmode="decimal" placeholder="這次還的金額" min="1" />
+        <span class="trail">元</span>
+      </div>
+      <div class="form-row">
+        <div class="lead">📅</div>
+        <input id="rpDate" type="date" />
+      </div>
+      <div class="form-row">
+        <div class="lead">📝</div>
+        <input id="rpNote" type="text" placeholder="備註（可空）" maxlength="20" />
+      </div>
+      <button class="btn-primary" id="btnSaveRepayment">儲存還款</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 轉帳 ============== -->
+<div class="dialog-bg" id="dlgTransfer">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:32px"></span>
+      <div class="title">轉帳</div>
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p style="text-align:center; font-size:13px; color: var(--ink-soft); margin: 0 20px 14px;">
+        從一個錢包轉到另一個錢包
+      </p>
+      <div class="form-row">
+        <div class="lead">📤</div>
+        <select id="trFrom"></select>
+      </div>
+      <div class="form-row">
+        <div class="lead">📥</div>
+        <select id="trTo"></select>
+      </div>
+      <div class="form-row">
+        <div class="lead">💰</div>
+        <input id="trAmount" type="number" inputmode="decimal" placeholder="金額" min="1" />
+        <span class="trail">元</span>
+      </div>
+      <div class="form-row">
+        <div class="lead">📅</div>
+        <input id="trDate" type="date" />
+      </div>
+      <button class="btn-primary" id="btnSaveTransfer">確認轉帳</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

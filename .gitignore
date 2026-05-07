@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Python 處理腳本（不需要部署）
+remove_bg.py
+process_one.py
+
+# 沒在用的舊貓圖（只保留 cat-mascot.png）
+img/cat-bowl.png
+img/cat-coins.png
+img/cat-empty.png
+img/cat-lazy.png
+img/cat-moon.png
+img/cat-piggy.png
+img/cat-new-1.png
+img/cat-new-2.png
+img/cat-new-3.png
+img/cat-new-4.png
+img/cat-new-5.png
+img/cat-new-6.png
