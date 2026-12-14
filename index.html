@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=13" />
+<link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
 
@@ -578,8 +578,8 @@
       </div>
       <div class="form-label" id="bookMeLabel">我是誰</div>
       <div class="chip-pick" id="bookMePick"></div>
-      <div class="form-label">錢怎麼出</div>
-      <div class="chip-pick" id="bookFund"></div>
+      <div class="form-label">這本帳怎麼記</div>
+      <div class="fund-opts" id="bookFund"></div>
       <div class="form-label">分類</div>
       <div class="chip-pick" id="bookCats"></div>
       <div class="form-row">
@@ -632,6 +632,20 @@
       <div class="share-list" id="shShares"></div>
       <div class="share-sum" id="shSum"></div>
       <button class="btn-primary" id="btnSaveShared">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============== Dialog: 合併自己原本記的借貸 ============== -->
+<div class="dialog-bg" id="dlgLoanMerge">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">你原本也有記這筆嗎？</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <div class="fund-opts" id="loanMergeList"></div>
     </div>
   </div>
 </div>
@@ -699,8 +713,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=13"></script>
-<script type="module" src="cloud.js?v=13"></script>
+<script src="app.js?v=14"></script>
+<script type="module" src="cloud.js?v=14"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

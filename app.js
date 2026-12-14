@@ -149,7 +149,108 @@ function iconHtml(tag, fallbackEmoji) {
 
 // === 借貸計算 ===
 function loanPaid(loan) {
-  return (loan.repayments || []).reduce((s, r) => s + r.amount, 0);
+  return (loan.repayments || []).filter(r => r.status !== 'pending').reduce((s, r) => s + r.amount, 0);
+}
+// === 雙方同步的借貸：存在 Firestore loans/{id}，兩人各自看到自己角度（借出 / 借入互換）
+let sharedLoans = [];   // 雲端原始資料
+const flipDir = (d) => d === 'lend' ? 'borrow' : 'lend';
+function loanView(d) {
+  const me = cloudUser && cloudUser.uid;
+  const own = d.ownerUid === me;
+  return {
+    id: d.id, _cloud: true, _owner: own, _joined: !!d.partnerUid,
+    direction: own ? d.direction : flipDir(d.direction),
+    counterparty: (d.names || {})[me] || (own ? d.partnerName : d.ownerName) || '對方',
+    totalAmount: d.totalAmount, date: d.date, note: d.note || '',
+    repayments: (d.repayments || []).map(r => ({ ...r })), closed: !!d.closed,
+  };
+}
+function allLoans() { return [...(state.loans || []), ...sharedLoans.map(loanView)]; }
+function findLoan(id) { return allLoans().find(l => l.id === id); }
+// 改完借貸後存檔：本機的存個人資料，同步的寫回雲端
+function commitLoan(l) {
+  if (!l || !l._cloud) { saveData(); return Promise.resolve(); }
+  const me = cloudUser.uid;
+  return window.Cloud.updateLoan(l.id, {
+    direction: l._owner ? l.direction : flipDir(l.direction),
+    ['names.' + me]: l.counterparty,
+    totalAmount: l.totalAmount, date: l.date, note: l.note || '',
+    repayments: l.repayments || [], closed: !!l.closed,
+  }).catch(e => { console.warn(e); toast('同步失敗，請再試一次'); });
+}
+const myDisplayName = () => cloudUser ? ((cloudUser.name || cloudUser.email.split('@')[0] || '我').slice(0, 12)) : '我';
+async function shareLoan(l) {
+  if (!cloudUser || !window.Cloud) { toast('要先登入才能和對方同步'); showAuth(); return; }
+  let id = l.id;
+  if (!l._cloud) {
+    if (!confirm(`把這筆借貸改成和「${l.counterparty}」同步？\n\n對方點連結登入後，兩邊都看得到、都能記還款。`)) return;
+    try {
+      id = await window.Cloud.createLoan({
+        ownerName: myDisplayName(), partnerName: l.counterparty,
+        direction: l.direction, names: { [cloudUser.uid]: l.counterparty },
+        totalAmount: l.totalAmount, date: l.date, note: l.note || '',
+        repayments: (l.repayments || []).map(r => ({ ...r, status: r.status || 'ok', by: r.by || cloudUser.uid })),
+        closed: !!l.closed,
+      });
+    } catch (e) { console.warn(e); toast('建立失敗，請再試一次'); return; }
+    state.loans = state.loans.filter(x => x.id !== l.id);
+    saveData();
+    viewingLoanId = id;
+    if (findLoan(id)) renderLoanDetail();
+    else setTimeout(() => { if (findLoan(id)) renderLoanDetail(); }, 800);
+  }
+  const url = `${location.origin}${location.pathname}?loan=${id}`;
+  const text = `我在 CoWallet 記了我們的借貸，點連結一起看、一起記還款：`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'CoWallet', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('連結已複製，貼給對方就好'); }
+  catch { prompt('複製這個連結傳給對方：', url); }
+}
+function openLoanMerge(id, cands) {
+  const box = $('#loanMergeList');
+  box.innerHTML = cands.map(l => `<button class="fund-opt" data-m="${l.id}">
+      <b>${escapeHtml(l.counterparty)}　$${fmt(l.totalAmount)}</b>
+      <small>${l.date} · ${l.direction === 'lend' ? '借出去' : '借進來'} · 已還 $${fmt(loanPaid(l))}（${(l.repayments || []).length} 筆）${l.note ? ' · ' + escapeHtml(l.note) : ''}</small>
+    </button>`).join('') + `<button class="btn-secondary" id="btnMergeNo" style="margin:4px 0 0;width:100%">沒有，不用合併</button>`;
+  box.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => mergeLocalLoan(id, b.dataset.m); });
+  $('#btnMergeNo').onclick = () => closeDialog('dlgLoanMerge');
+  openDialog('dlgLoanMerge');
+}
+async function mergeLocalLoan(id, localId) {
+  const l = findLoan(id), src = (state.loans || []).find(x => x.id === localId);
+  if (!l || !src) return;
+  // 借錢的人帶進來的還款要等借出的人確認；重複的（同日同金額）跳過
+  const status = l.direction === 'borrow' ? 'pending' : 'ok';
+  let n = 0;
+  (src.repayments || []).forEach(r => {
+    if (l.repayments.some(x => x.date === r.date && Math.abs(x.amount - r.amount) < 0.005)) return;
+    l.repayments.push({ id: 'R' + uid(), amount: r.amount, date: r.date, note: r.note || '', by: cloudUser.uid, status });
+    n++;
+  });
+  await commitLoan(l);
+  state.loans = state.loans.filter(x => x.id !== localId);
+  saveData();
+  closeDialog('dlgLoanMerge');
+  toast(n ? `已合併，帶入 ${n} 筆還款${status === 'pending' ? '（等對方確認）' : ''}` : '已合併');
+}
+async function joinLoanById(id) {
+  try {
+    const { status, data } = await window.Cloud.joinLoan(id, myDisplayName());
+    if (status === 'full') { toast('這筆借貸已經有人加入了'); return; }
+    if (status === 'own') toast('這是你自己建立的借貸');
+    else if (status === 'ok') toast('已加入，借貸會出現在首頁');
+    switchView('home');
+    // 對方自己原本也記過這筆 → 問要不要合併
+    const myDir = flipDir(data.direction);
+    const cands = status === 'ok' ? (state.loans || []).filter(l => l.direction === myDir) : [];
+    setTimeout(() => {
+      renderLoansDialog(); openDialog('dlgLoans'); openLoanDetail(id);
+      if (cands.length) openLoanMerge(id, cands);
+    }, 800);
+  } catch (e) {
+    toast(e.message === 'not-found' ? '找不到這筆借貸，連結可能失效了' : '加入失敗，請再試一次');
+  }
 }
 function loanRemaining(loan) {
   return Math.max(0, loan.totalAmount - loanPaid(loan));
@@ -176,7 +277,7 @@ function openLoansDialog() {
 function renderHomeLoans() {
   const el = $('#homeLoans');
   if (!el) return;
-  const active = (state.loans || []).filter(l => !loanIsClosed(l));
+  const active = allLoans().filter(l => !loanIsClosed(l));
   const lent = active.filter(l => l.direction === 'lend').reduce((s, l) => s + loanRemaining(l), 0);
   const borrowed = active.filter(l => l.direction === 'borrow').reduce((s, l) => s + loanRemaining(l), 0);
   const list = active.slice().sort((a, b) => loanRemaining(b) - loanRemaining(a)).slice(0, 3);
@@ -187,7 +288,7 @@ function renderHomeLoans() {
     </div>
     ${list.length === 0 ? `<div class="loan-mini-empty">沒有進行中的借貸</div>` : list.map(l => `
       <div class="loan-mini" data-loan="${l.id}">
-        <div class="loan-mini-top"><span><b>${escapeHtml(l.counterparty)}</b><em class="${l.direction}">${l.direction === 'lend' ? '借給他' : '跟他借'}</em></span><span>剩 <b>$${fmt(loanRemaining(l))}</b></span></div>
+        <div class="loan-mini-top"><span><b>${escapeHtml(l.counterparty)}</b>${l._cloud ? ' 🔗' : ''}${(l.repayments || []).some(r => r.status === 'pending') ? '<em class="wait">待確認</em>' : ''}<em class="${l.direction}">${l.direction === 'lend' ? '借給他' : '跟他借'}</em></span><span>剩 <b>$${fmt(loanRemaining(l))}</b></span></div>
         <div class="loan-card-progress" style="margin:6px 0 0"><div class="fill ${l.direction}" style="width:${loanProgress(l)}%"></div></div>
       </div>`).join('')}
     ${active.length > 3 ? `<div class="loan-mini-more" id="btnHomeLoansMore">還有 ${active.length - 3} 筆進行中 ›</div>` : ''}
@@ -198,7 +299,7 @@ function renderHomeLoans() {
 }
 function renderLoansDialog() {
   setTimeout(renderHomeLoans, 0);
-  const loans = state.loans || [];
+  const loans = allLoans();
   const lent = loans.filter(l => l.direction === 'lend' && !loanIsClosed(l)).reduce((s, l) => s + loanRemaining(l), 0);
   const borrowed = loans.filter(l => l.direction === 'borrow' && !loanIsClosed(l)).reduce((s, l) => s + loanRemaining(l), 0);
   $('#totalLent').textContent = fmt(lent);
@@ -237,7 +338,7 @@ function renderLoansDialog() {
     return `<div class="${cardCls}" data-loan-id="${l.id}">
       <div class="loan-card-head">
         <div class="loan-card-name">
-          ${escapeHtml(l.counterparty)}
+          ${escapeHtml(l.counterparty)}${l._cloud ? ' 🔗' : ''}
           <span class="dir ${dirCls}">${dirLbl}</span>
         </div>
         <div class="loan-card-pct">${pct}%</div>
@@ -278,13 +379,19 @@ function saveLoan() {
   if (!counter) { toast('請填對方名字'); return; }
   if (!total || total <= 0) { toast('請填總金額'); return; }
   if (editingLoanId) {
-    const loan = state.loans.find(l => l.id === editingLoanId);
+    const loan = findLoan(editingLoanId);
     if (!loan) return;
     loan.direction = editingLoanDirection;
     loan.counterparty = counter;
     loan.totalAmount = total;
     loan.date = date;
     loan.note = note;
+    if (loan._cloud) {
+      commitLoan(loan);
+      closeDialog('dlgLoanForm');
+      toast('已更新');
+      return;
+    }
   } else {
     state.loans.push({
       id: 'L' + uid(),
@@ -304,9 +411,20 @@ function saveLoan() {
 }
 function deleteLoan() {
   if (!editingLoanId) return;
-  if (!confirm('確定刪除這筆借貸？所有還款歷程也會一起刪除。')) return;
-  state.loans = state.loans.filter(l => l.id !== editingLoanId);
-  saveData();
+  const l = findLoan(editingLoanId);
+  if (l && l._cloud) {
+    if (l._owner) {
+      if (!confirm('確定刪除這筆借貸？對方那邊也會一起消失。')) return;
+      window.Cloud.deleteLoan(l.id);
+    } else {
+      if (!confirm('不再同步這筆借貸？（從你這邊移除，對方的紀錄還在）')) return;
+      window.Cloud.leaveLoan(l.id);
+    }
+  } else {
+    if (!confirm('確定刪除這筆借貸？所有還款歷程也會一起刪除。')) return;
+    state.loans = state.loans.filter(l => l.id !== editingLoanId);
+    saveData();
+  }
   closeDialog('dlgLoanForm');
   closeDialog('dlgLoanDetail');
   toast('已刪除');
@@ -320,7 +438,7 @@ function openLoanDetail(id) {
   openDialog('dlgLoanDetail');
 }
 function renderLoanDetail() {
-  const l = state.loans.find(x => x.id === viewingLoanId);
+  const l = findLoan(viewingLoanId);
   if (!l) return;
   const paid = loanPaid(l);
   const total = l.totalAmount;
@@ -342,18 +460,38 @@ function renderLoanDetail() {
       ${closed ? '<span style="color:var(--green-deep);font-weight:700">✓ 已結清</span>' : `<span class="remain">剩 $${fmt(remain)}</span>`}
     </div>
   `;
+  $('#loanDetailHeader').insertAdjacentHTML('beforeend', l._cloud
+    ? (l._joined ? `<div class="loan-sync on">🔗 和 ${escapeHtml(l.counterparty)} 同步中</div>`
+                 : `<div class="loan-sync wait" id="btnShareLoan">⏳ 等 ${escapeHtml(l.counterparty)} 加入　<b>再傳一次連結 ›</b></div>`)
+    : `<div class="loan-sync" id="btnShareLoan">🔗 邀請 ${escapeHtml(l.counterparty)} 一起看、一起記還款 ›</div>`);
+  const sb = $('#btnShareLoan'); if (sb) sb.onclick = () => shareLoan(l);
   // 還款列表
   const reps = (l.repayments || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const list = $('#loanRepaymentList');
   if (reps.length === 0) {
     list.innerHTML = `<div class="empty" style="padding:14px"><p>還沒有還款紀錄</p></div>`;
   } else {
-    list.innerHTML = reps.map(r => `
-      <div class="repayment-item" data-rid="${r.id}">
-        <div class="info">${r.date.slice(5).replace('-', '/')}<small>${escapeHtml(r.note || '')}</small></div>
+    const iLend = l.direction === 'lend';
+    list.innerHTML = reps.map(r => {
+      const pend = r.status === 'pending';
+      const who = l._cloud ? (r.by === cloudUser.uid ? '我記的' : `${escapeHtml(l.counterparty)} 記的`) : '';
+      return `
+      <div class="repayment-item${pend ? ' pending' : ''}" data-rid="${r.id}">
+        <div class="info">${r.date.slice(5).replace('-', '/')}<small>${[who, escapeHtml(r.note || '')].filter(Boolean).join(' · ')}</small></div>
+        ${pend ? (iLend ? `<button class="mini-btn" data-confirm="${r.id}">確認收到</button>` : `<span class="pill gray">等對方確認</span>`) : ''}
         <div class="amt">$${fmt(r.amount)}</div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
+    list.querySelectorAll('[data-confirm]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const r = l.repayments.find(x => x.id === btn.dataset.confirm);
+        if (!r || !confirm(`確認收到 ${l.counterparty} 還的 $${fmt(r.amount)}？`)) return;
+        r.status = 'ok';
+        commitLoan(l);
+        toast('已確認收到');
+      };
+    });
     list.querySelectorAll('.repayment-item').forEach(el => {
       el.onclick = () => openAddRepayment((l.repayments || []).find(r => r.id === el.dataset.rid));
     });
@@ -365,7 +503,7 @@ function renderLoanDetail() {
 }
 let editingRepayId = null;
 function openAddRepayment(rep = null) {
-  const l = state.loans.find(x => x.id === viewingLoanId);
+  const l = findLoan(viewingLoanId);
   if (!l) return;
   editingRepayId = rep && rep.id ? rep.id : null;
   const remain = loanRemaining(l);
@@ -378,36 +516,39 @@ function openAddRepayment(rep = null) {
   openDialog('dlgRepayment');
 }
 function deleteRepayment() {
-  const l = state.loans.find(x => x.id === viewingLoanId);
+  const l = findLoan(viewingLoanId);
   if (!l || !editingRepayId || !confirm('刪除這筆還款？')) return;
   l.repayments = (l.repayments || []).filter(r => r.id !== editingRepayId);
-  saveData();
+  commitLoan(l);
   closeDialog('dlgRepayment');
   renderLoanDetail();
   renderLoansDialog();
   toast('已刪除');
 }
 function saveRepayment() {
-  const l = state.loans.find(x => x.id === viewingLoanId);
+  const l = findLoan(viewingLoanId);
   if (!l) return;
   const amt = parseFloat($('#rpAmount').value);
   if (!amt || amt <= 0) { toast('請填金額'); return; }
   l.repayments = l.repayments || [];
   const rec = { amount: amt, date: $('#rpDate').value || todayISO(), note: $('#rpNote').value.trim() };
+  // 同步的借貸：借錢的人記的還款要等借出的人確認
+  const needConfirm = l._cloud && l._joined && l.direction === 'borrow';
+  if (l._cloud) { rec.by = cloudUser.uid; rec.status = needConfirm ? 'pending' : 'ok'; }
   const old = editingRepayId && l.repayments.find(r => r.id === editingRepayId);
   if (old) Object.assign(old, rec);
   else l.repayments.push({ id: 'R' + uid(), ...rec });
-  saveData();
+  commitLoan(l);
   closeDialog('dlgRepayment');
-  toast(old ? '已更新' : `已記錄還款 $${fmt(amt)}`);
+  toast(needConfirm ? `已送出，等 ${l.counterparty} 確認收到` : old ? '已更新' : `已記錄還款 $${fmt(amt)}`);
   renderLoanDetail();
   renderLoansDialog();
 }
 function toggleCloseLoan() {
-  const l = state.loans.find(x => x.id === viewingLoanId);
+  const l = findLoan(viewingLoanId);
   if (!l) return;
   l.closed = !l.closed;
-  saveData();
+  commitLoan(l);
   toast(l.closed ? '已標記結清' : '已取消結清');
   renderLoanDetail();
   renderLoansDialog();
@@ -762,7 +903,7 @@ function renderProfile() {
     ? `每月 $${fmt(state.monthlyBudget)}`
     : '尚未設定';
   // 借貸摘要
-  const active = (state.loans || []).filter(l => !loanIsClosed(l));
+  const active = allLoans().filter(l => !loanIsClosed(l));
   if (active.length === 0) {
     $('#loanSummary').textContent = '尚無進行中借貸';
   } else {
@@ -1374,7 +1515,7 @@ function bindEvents() {
   $('#btnSaveLoan').onclick = saveLoan;
   $('#btnDeleteLoan').onclick = deleteLoan;
   $('#btnEditLoan').onclick = () => {
-    const l = state.loans.find(x => x.id === viewingLoanId);
+    const l = findLoan(viewingLoanId);
     if (l) openLoanForm(l);
   };
   $('#btnAddRepayment').onclick = () => openAddRepayment();
@@ -1502,7 +1643,7 @@ let authIsSignup = false;
 function showAuth() {
   const mig = localStorage.getItem('hb-pending-migrate');
   $('#authJoinHint').textContent = mig ? '登入後會把舊版「收支小本本」的資料搬進來' : '登入後就會加入共同帳本';
-  $('#authJoinHint').hidden = !mig && !localStorage.getItem('hb-pending-join');
+  $('#authJoinHint').hidden = !mig && !localStorage.getItem('hb-pending-join') && !localStorage.getItem('hb-pending-loan');
   $('#authErr').textContent = '';
   $('#authScreen').classList.add('show');
 }
@@ -1640,6 +1781,14 @@ window.App = {
   },
   onRemoteSettings(d) { Object.assign(state, d); cacheCloud(); rerender(); },
   onRemoteTx(list) { state.transactions = list; cacheCloud(); rerender(); },
+  onLoans(list) {
+    sharedLoans = list;
+    renderHomeLoans();
+    if ($('#dlgLoans').classList.contains('show')) renderLoansDialog();
+    if ($('#dlgLoanDetail').classList.contains('show')) {
+      if (findLoan(viewingLoanId)) renderLoanDetail(); else closeDialog('dlgLoanDetail');
+    }
+  },
   onBooks(list) {
     books = list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
     if (currentBookId && !books.find(b => b.id === currentBookId)) currentBookId = null;
@@ -1680,6 +1829,12 @@ const bookCats = (book) => (book && book.cats && book.cats.length) ? book.cats :
 // 邀請連結：?join=<bookId>
 function captureJoinLink() {
   const p = new URLSearchParams(location.search);
+  const lj = p.get('loan');
+  if (lj) {
+    localStorage.setItem('hb-pending-loan', lj);
+    history.replaceState(null, '', location.pathname);
+    if (localStorage.getItem(MODE_KEY) === 'local') showAuth();
+  }
   const j = p.get('join');
   if (j) {
     localStorage.setItem('hb-pending-join', j);
@@ -1697,6 +1852,8 @@ function parseJoinCode(text) {
   return /^[A-Za-z0-9]{15,30}$/.test(t) ? t : null;
 }
 async function handlePendingJoin() {
+  const lid = localStorage.getItem('hb-pending-loan');
+  if (lid && cloudUser && window.Cloud) { localStorage.removeItem('hb-pending-loan'); await joinLoanById(lid); }
   const id = localStorage.getItem('hb-pending-join');
   if (!id || !cloudUser || !window.Cloud) return;
   localStorage.removeItem('hb-pending-join');
@@ -2219,7 +2376,8 @@ function renderBookForm() {
     iw.appendChild(b);
   });
   const fw = $('#bookFund');
-  fw.innerHTML = `<button type="button" class="${bookForm.fund ? '' : 'active'}">各自墊付，事後結算</button><button type="button" class="${bookForm.fund ? 'active' : ''}">🏦 有公基金（也能墊付）</button>`;
+  fw.innerHTML = `<button type="button" class="fund-opt${bookForm.fund ? '' : ' active'}"><b>💸 誰付錢就記誰</b><small>例：出去玩輪流付，最後算誰該給誰多少</small></button>
+    <button type="button" class="fund-opt${bookForm.fund ? ' active' : ''}"><b>🏦 大家先湊一筆公基金</b><small>例：兄弟姊妹每月各繳 1 萬照顧爸媽，花費從公基金扣，隨時看剩多少；有人自己先墊也能記</small></button>`;
   fw.children[0].onclick = () => { bookForm.fund = false; renderBookForm(); };
   fw.children[1].onclick = () => { bookForm.fund = true; renderBookForm(); };
   // 分類

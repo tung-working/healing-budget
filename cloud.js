@@ -86,6 +86,9 @@ onAuthStateChanged(auth, (user) => {
   }, (e) => console.warn('tx', e)));
 
   // ── 共同帳本：我加入的所有帳本
+  unsubs.push(onSnapshot(query(collection(db, 'loans'), where('memberUids', 'array-contains', uid)), (snap) => {
+    window.App.onLoans(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, (e) => console.warn('loans', e)));
   unsubs.push(onSnapshot(query(collection(db, 'books'), where('memberUids', 'array-contains', uid)), (snap) => {
     const books = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     const ids = new Set(books.map(b => b.id));
@@ -199,7 +202,29 @@ async function signInGoogle() {
   }
 }
 
+// ── 雙方同步的借貸
+async function createLoan(data) {
+  const ref = doc(collection(db, 'loans'));
+  await setDoc(ref, { ...data, ownerUid: uid, partnerUid: null, memberUids: [uid], createdAt: Date.now() });
+  return ref.id;
+}
+const updateLoan = (id, patch) => updateDoc(doc(db, 'loans', id), patch);
+async function joinLoan(id, myName) {
+  const ref = doc(db, 'loans', id);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('not-found');
+  const d = snap.data();
+  if (d.ownerUid === uid) return { status: 'own', data: d };
+  if (d.partnerUid === uid) return { status: 'again', data: d };
+  if (d.partnerUid) return { status: 'full', data: d };
+  await updateDoc(ref, { memberUids: arrayUnion(uid), partnerUid: uid, partnerName: myName });
+  return { status: 'ok', data: d };
+}
+const leaveLoan = (id) => updateDoc(doc(db, 'loans', id), { memberUids: arrayRemove(uid), partnerUid: null, ['names.' + uid]: deleteField() });
+const deleteLoan = async (id) => { const b = writeBatch(db); b.delete(doc(db, 'loans', id)); await b.commit(); };
+
 window.Cloud = {
+  createLoan, updateLoan, joinLoan, leaveLoan, deleteLoan,
   pushState, createBook, updateBook, joinBook, leaveBook, deleteBook, saveItem, deleteItem,
   signInGoogle,
   signInEmail: (e, p) => signInWithEmailAndPassword(auth, e, p),
