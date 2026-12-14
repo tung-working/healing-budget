@@ -61,6 +61,7 @@ let pickerCatIdx = 0;
 let pickedEmoji = '📌';
 let prevView = 'home';
 let walletEditTarget = '#walletEdit';
+let cloudReady = false;            // 雲端個人帳第一次載入完成
 const MODE_KEY = 'hb-mode';          // 'local' | 'cloud'
 let cloudUser = null;                // { uid, email, name }
 let books = [];                      // 共同帳本（雲端）
@@ -1380,6 +1381,7 @@ bindEvents();
 bindSharedEvents();
 bindAuthEvents();
 captureJoinLink();
+captureMigrateLink();
 if (localStorage.getItem(MODE_KEY) === 'cloud') {
   // 上次是登入狀態：先用快取畫面，等 cloud.js 確認登入
   const last = localStorage.getItem('hb-last-uid');
@@ -1395,7 +1397,9 @@ setTimeout(() => { if (!window.Cloud && localStorage.getItem(MODE_KEY) !== 'loca
 let authIsSignup = false;
 
 function showAuth() {
-  $('#authJoinHint').hidden = !localStorage.getItem('hb-pending-join');
+  const mig = localStorage.getItem('hb-pending-migrate');
+  $('#authJoinHint').textContent = mig ? '登入後會把舊版「收支小本本」的資料搬進來' : '登入後就會加入共同帳本';
+  $('#authJoinHint').hidden = !mig && !localStorage.getItem('hb-pending-join');
   $('#authErr').textContent = '';
   $('#authScreen').classList.add('show');
 }
@@ -1451,6 +1455,7 @@ function bindAuthEvents() {
     state = loadData();
     if (window.__migrateWalletNames(state)) saveData();
     switchView('home');
+    applyPendingMigrate();
   };
 }
 
@@ -1491,6 +1496,7 @@ window.App = {
   onAuthError(e) { const t = authErrorText(e); if (t) { showAuth(); $('#authErr').textContent = t; } },
   onAuth(user) {
     cloudUser = user;
+    cloudReady = false;
     if (user) {
       localStorage.setItem(MODE_KEY, 'cloud');
       localStorage.setItem('hb-last-uid', user.uid);
@@ -1525,7 +1531,9 @@ window.App = {
       if (window.__migrateWalletNames(state)) saveData();
       else try { localStorage.setItem('hb-cloud-' + cloudUser.uid, JSON.stringify(state)); } catch {}
     }
+    cloudReady = true;
     rerender();
+    applyPendingMigrate();
   },
   onRemoteSettings(d) { Object.assign(state, d); cacheCloud(); rerender(); },
   onRemoteTx(list) { state.transactions = list; cacheCloud(); rerender(); },
@@ -2124,4 +2132,73 @@ function bindSharedEvents() {
       renderSharedForm();
     };
   });
+}
+
+// ============================================
+// === 從舊版「收支小本本」一鍵搬家
+// ============================================
+// 舊網址把資料壓縮後放在 #migrate=g.<base64url gzip> 或 j.<base64url json> 帶過來
+function b64urlToBytes(str) {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function decodeMigrate(payload) {
+  const kind = payload.slice(0, 2), body = payload.slice(2);
+  const bytes = b64urlToBytes(body);
+  if (kind === 'g.') {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(stream).text();
+  }
+  return new TextDecoder().decode(bytes);
+}
+async function captureMigrateLink() {
+  const m = location.hash.match(/^#migrate=(.+)$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const text = await decodeMigrate(m[1]);
+    const data = JSON.parse(text);
+    if (!data || !Array.isArray(data.transactions)) throw new Error('bad');
+    localStorage.setItem('hb-pending-migrate', JSON.stringify(data));
+  } catch (e) {
+    console.warn(e);
+    alert('搬家資料讀不到，請回舊版改用「備份 → 還原」');
+    return;
+  }
+  if (localStorage.getItem(MODE_KEY) === 'local') applyPendingMigrate();
+  else if (cloudUser && cloudReady) applyPendingMigrate();
+  else if (!cloudUser) showAuth();
+}
+// 合併（不覆蓋）：同一筆（同 id）不會加兩次
+function applyPendingMigrate() {
+  const raw = localStorage.getItem('hb-pending-migrate');
+  if (!raw) return;
+  if (!cloudUser && localStorage.getItem(MODE_KEY) !== 'local') return;
+  if (cloudUser && !cloudReady) return;
+  let d;
+  try { d = JSON.parse(raw); } catch { localStorage.removeItem('hb-pending-migrate'); return; }
+  const has = (arr, id) => arr.some(x => x.id === id);
+  let nTx = 0, nLoan = 0;
+  // 同一個錢包：新版這邊還是預設名字 → 用舊版自己取的名字
+  const DEFAULT_NAMES = ['日常生活', '儲蓄基金', '自由支配', '錢包一', '錢包二', '錢包三'];
+  (d.wallets || []).forEach(w => {
+    const cur = state.wallets.find(x => x.id === w.id);
+    if (!cur) state.wallets.push(w);
+    else if (DEFAULT_NAMES.includes(cur.name) && w.name) cur.name = w.name;
+  });
+  (d.tags || []).forEach(t => { if (!state.tags.includes(t)) state.tags.push(t); });
+  Object.entries(d.tagEmojis || {}).forEach(([k, v]) => { if (!state.tagEmojis[k]) state.tagEmojis[k] = v; });
+  (d.transactions || []).forEach(t => { if (!has(state.transactions, t.id)) { state.transactions.push(t); nTx++; } });
+  state.loans = state.loans || [];
+  (d.loans || []).forEach(l => { if (!has(state.loans, l.id)) { state.loans.push(l); nLoan++; } });
+  if (!state.monthlyBudget && d.monthlyBudget) state.monthlyBudget = d.monthlyBudget;
+  window.__migrateWalletNames(state);
+  saveData();
+  localStorage.removeItem('hb-pending-migrate');
+  currentWallet = 'all';
+  switchView('home');
+  alert(`搬家完成！\n\n記錄：${nTx} 筆${nLoan ? `\n借貸：${nLoan} 筆` : ''}${cloudUser ? '\n\n已存到你的帳號，換手機登入也看得到。' : ''}\n\n舊網址的資料還在，不會刪除。`);
 }
