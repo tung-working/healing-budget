@@ -1,5 +1,5 @@
 // 簡易 Service Worker：讓 PWA 可離線使用
-const CACHE = 'healing-budget-v10';
+const CACHE = 'healing-budget-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -25,17 +25,11 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   e.respondWith(
-    caches.match(e.request).then((cached) => {
-      const network = fetch(e.request)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, clone)).catch(() => {});
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(e.request)
+      .then((res) => { const c = res.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)).catch(() => {}); return res; })
+      .catch(() => caches.match(e.request))
   );
 });

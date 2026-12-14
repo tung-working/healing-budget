@@ -1363,3 +1363,15 @@ input, textarea, select { font-family: inherit; font-size: 15px; }
   box-shadow: var(--sh-lg);
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* 搬家到新版 CoWallet */
+.move-banner {
+  display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 0 16px 12px;
+  padding: 12px 14px; border-radius: 16px; text-align: left; color: #fff;
+  background: linear-gradient(135deg, #6F99D0 0%, #94B3E2 60%, #C9C8EA 100%);
+  box-shadow: 0 4px 14px rgba(91,141,198,.3);
+}
+.move-banner .mb-ico { font-size: 22px; }
+.move-banner .mb-txt { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; }
+.move-banner .mb-txt small { display: block; font-size: 11.5px; opacity: .92; }
+.move-banner .mb-go { font-size: 13px; font-weight: 700; background: rgba(255,255,255,.28); padding: 6px 10px; border-radius: 999px; white-space: nowrap; }

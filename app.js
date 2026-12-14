@@ -1348,6 +1348,33 @@ function bindEvents() {
   }
 })();
 
+// === 一鍵搬到新版 CoWallet ===
+// 資料壓縮後放在網址 # 後面帶到新網址（# 後面的內容不會送到任何伺服器）
+const NEW_APP_URL = 'https://tung-healing-budget.web.app/';
+function bytesToB64url(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function migrateToNew() {
+  const n = state.transactions.length;
+  if (!confirm(`要把這裡的 ${n} 筆記錄搬到新版 CoWallet 嗎？\n\n到新版後登入帳號，資料就會存進去。\n這裡的資料不會刪除。`)) return;
+  const json = JSON.stringify({
+    wallets: state.wallets, tags: state.tags, tagEmojis: state.tagEmojis,
+    transactions: state.transactions, monthlyBudget: state.monthlyBudget, loans: state.loans || [],
+  });
+  let payload;
+  try {
+    if (!('CompressionStream' in window)) throw new Error('no gzip');
+    const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+    payload = 'g.' + bytesToB64url(new Uint8Array(await new Response(stream).arrayBuffer()));
+  } catch {
+    payload = 'j.' + bytesToB64url(new TextEncoder().encode(json));
+  }
+  location.href = NEW_APP_URL + '#migrate=' + payload;
+}
+document.querySelectorAll('[data-move-new]').forEach(b => { b.onclick = migrateToNew; });
+
 // === 啟動 ===
 bindEvents();
 switchView('home');
