@@ -55,6 +55,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
   position: relative;
 }
+[hidden] { display: none !important; }
 .view { display: none; }
 .view.active { display: block; }
 
@@ -180,7 +181,9 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .tx-amount.income { color: var(--inc); }
 .tx-amount.expense { color: var(--exp); }
 .tx-amount.neutral { color: var(--ink); }
-.tx-amount small { display: block; font-size: 11px; color: var(--ink-mute); font-weight: 600; font-family: var(--font-sans); margin-top: 2px; }
+.tx-amount small { display: block; font-size: 11px; color: var(--ink-mute); font-weight: 600; font-family: var(--font-sans); margin-bottom: 1px; }
+.tx-amount.income small { color: var(--inc); opacity: .8; }
+.tx-amount.expense small { color: var(--exp); opacity: .8; }
 
 .empty { text-align: center; padding: 28px 16px; color: var(--ink-soft); }
 .empty-emoji { font-size: 30px; margin-bottom: 6px; opacity: .55; }

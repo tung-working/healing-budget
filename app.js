@@ -1675,7 +1675,9 @@ function renderShared() {
       const me = myMemberId(b);
       const bal = bookBalances(b);
       let side = `<div class="amt">$${fmt2(bookTotal(b))}</div><small>總花費</small>`;
-      if (me && bal[me] !== undefined) {
+      const hasItems = (bookItems[b.id] || []).length > 0;
+      if (!hasItems) side = `<div class="amt" style="color:var(--ink-mute)">—</div><small>還沒有記錄</small>`;
+      else if (me && bal[me] !== undefined) {
         const v = bal[me];
         side = Math.abs(v) < 0.005
           ? `<div class="amt" style="color:var(--ink-mute)">已結清</div><small>總花費 $${fmt2(bookTotal(b))}</small>`
@@ -1713,9 +1715,12 @@ function renderBookDetail(root, book) {
   const me = myMemberId(book);
   const bal = bookBalances(book);
   const total = bookTotal(book);
+  const hasItems = items.length > 0;
 
   let mine = `<div class="mine" id="btnPickMe">點這裡選「我是誰」，就能看到你應收 / 應付多少 ›</div>`;
-  if (me && bal[me] !== undefined) {
+  if (me && bal[me] !== undefined && !hasItems) {
+    mine = `<div class="mine" style="cursor:default">還沒有共同支出，記第一筆吧</div>`;
+  } else if (me && bal[me] !== undefined) {
     const v = bal[me];
     mine = `<div class="mine" id="btnGoSettle">${Math.abs(v) < 0.005 ? '你目前已經結清' : v > 0 ? `你應收 <b>$${fmt2(v)}</b>` : `你應付 <b>$${fmt2(v)}</b>`} ›</div>`;
   }
@@ -1753,14 +1758,22 @@ function renderBookDetail(root, book) {
           open = true; lastDate = it.date;
         }
         const n = Object.keys(it.shares || {}).length;
-        const myShare = me && it.shares ? it.shares[me] : undefined;
+        // 右邊直接寫「這筆對我的結果」：我付的 → 應收（總額 − 我的份）；別人付的 → 應付我的份
+        let right = `<div class="tx-amount neutral">$${fmt2(it.amount)}</div>`;
+        if (me) {
+          const myShare = (it.shares || {})[me] || 0;
+          const net = it.payer === me ? round2(it.amount - myShare) : -myShare;
+          right = Math.abs(net) < 0.005
+            ? `<div class="tx-amount neutral"><small>${it.payer === me ? '只有你的份' : '沒有你的份'}</small></div>`
+            : `<div class="tx-amount ${net > 0 ? 'income' : 'expense'}"><small>${net > 0 ? '你應收' : '你應付'}</small>$${fmt2(net)}</div>`;
+        }
         html += `<div class="tx-item" data-item="${it.id}">
           ${avatarHtml(book, it.payer)}
           <div class="tx-body">
             <div class="tx-title">${escapeHtml(it.title || '共同支出')}</div>
-            <div class="tx-meta">${escapeHtml(memberName(book, it.payer))} 付 · ${it.mode === 'custom' ? '自訂分' : '平分'}給 ${n} 人</div>
+            <div class="tx-meta">${escapeHtml(memberName(book, it.payer))} 付 $${fmt2(it.amount)} · ${n} 人${it.mode === 'custom' ? '自訂分' : '平分'}</div>
           </div>
-          <div class="tx-amount neutral">$${fmt2(it.amount)}${myShare !== undefined ? `<small>我 $${fmt2(myShare)}</small>` : ''}</div>
+          ${right}
         </div>`;
       });
       if (open) html += `</div>`;
@@ -1770,7 +1783,7 @@ function renderBookDetail(root, book) {
     const sugg = settleSuggestions(bal);
     html += `<div class="card" style="margin:0 14px 12px">
       <div class="card-head"><div class="card-title">怎麼還最簡單</div></div>
-      ${sugg.length === 0 ? `<div class="all-clear">大家都結清了 ✓</div>` : sugg.map((s, i) => `
+      ${!hasItems ? `<div class="empty" style="padding:12px 0 4px"><p>還沒有記錄</p></div>` : sugg.length === 0 ? `<div class="all-clear">大家都結清了 ✓</div>` : sugg.map((s, i) => `
         <div class="settle-row">
           ${avatarHtml(book, s.from)}
           <div class="settle-txt"><b>${escapeHtml(memberName(book, s.from))}</b> 給 <b>${escapeHtml(memberName(book, s.to))}</b><span class="amt">$${fmt2(s.amount)}</span></div>
@@ -1786,7 +1799,7 @@ function renderBookDetail(root, book) {
         return `<div class="bal-row">
           ${avatarHtml(book, m.id)}
           <div class="bal-name">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}<small>付了 $${fmt2(paid)} · 該負擔 $${fmt2(owe)}</small></div>
-          <div class="tx-amount ${Math.abs(v) < 0.005 ? 'neutral' : v > 0 ? 'income' : 'expense'}">${Math.abs(v) < 0.005 ? '結清' : (v > 0 ? '收 $' : '付 $') + fmt2(v)}</div>
+          <div class="tx-amount ${!hasItems || Math.abs(v) < 0.005 ? 'neutral' : v > 0 ? 'income' : 'expense'}">${!hasItems ? '—' : Math.abs(v) < 0.005 ? '結清' : (v > 0 ? '收 $' : '付 $') + fmt2(v)}</div>
         </div>`;
       }).join('')}
     </div>`;
@@ -1919,7 +1932,7 @@ async function saveBook() {
   if ($('#bookNewMember').value.trim()) addBookMember();
   const name = $('#bookName').value.trim();
   if (!name) { toast('請填帳本名稱'); return; }
-  if (bookForm.members.length < 2) { toast('至少要有 2 位成員'); return; }
+  if (bookForm.members.length < 1) { toast('至少要有 1 位成員'); return; }
   const data = { name, emoji: bookForm.emoji, members: bookForm.members, myMemberId: bookForm.me };
   $('#btnSaveBook').disabled = true;
   try {

@@ -63,18 +63,24 @@ onAuthStateChanged(auth, (user) => {
     ready = true;
     window.App.onRemoteInitial({ settings: firstS, tx: firstT });
   };
-  unsubs.push(onSnapshot(doc(db, 'users', uid), (snap) => {
+  // includeMetadataChanges：新帳號雲端是空的時，「快取空的 → 伺服器確認也是空的」資料沒變，
+  // 不開這個就不會再通知，第一次載入會永遠卡住（同步永遠不啟動）。
+  const META = { includeMetadataChanges: true };
+  let lastS = null, lastT = null;
+  unsubs.push(onSnapshot(doc(db, 'users', uid), META, (snap) => {
     const d = snap.exists() ? pick(snap.data()) : null;
-    synced.settings = d ? JSON.stringify(d) : null;
+    const str = d ? JSON.stringify(d) : null;
+    if (!snap.metadata.hasPendingWrites) synced.settings = str; else lastS = str;
     // 新手機快取是空的：空的快取結果不算數，等伺服器回來才判斷「雲端有沒有資料」
-    if (!gotS) { if (!d && snap.metadata.fromCache) return; gotS = true; firstS = d; maybeFirst(); }
-    else if (ready && d && !snap.metadata.hasPendingWrites) window.App.onRemoteSettings(d);
+    if (!gotS) { if (!d && snap.metadata.fromCache) return; gotS = true; firstS = d; lastS = str; maybeFirst(); return; }
+    if (ready && d && !snap.metadata.hasPendingWrites && str !== lastS) { lastS = str; window.App.onRemoteSettings(d); }
   }, (e) => console.warn('settings', e)));
-  unsubs.push(onSnapshot(collection(db, 'users', uid, 'tx'), (snap) => {
+  unsubs.push(onSnapshot(collection(db, 'users', uid, 'tx'), META, (snap) => {
     const list = snap.docs.map(x => x.data());
-    synced.tx = new Map(list.map(t => [t.id, JSON.stringify(t)]));
-    if (!gotT) { if (!list.length && snap.metadata.fromCache) return; gotT = true; firstT = list; maybeFirst(); }
-    else if (ready && !snap.metadata.hasPendingWrites) window.App.onRemoteTx(list);
+    const str = JSON.stringify(list);
+    if (!snap.metadata.hasPendingWrites) synced.tx = new Map(list.map(t => [t.id, JSON.stringify(t)])); else lastT = str;
+    if (!gotT) { if (!list.length && snap.metadata.fromCache) return; gotT = true; firstT = list; lastT = str; maybeFirst(); return; }
+    if (ready && !snap.metadata.hasPendingWrites && str !== lastT) { lastT = str; window.App.onRemoteTx(list); }
   }, (e) => console.warn('tx', e)));
 
   // ── 共同帳本：我加入的所有帳本
