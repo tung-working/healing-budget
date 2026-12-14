@@ -17,7 +17,9 @@ import {
 
 const app = initializeApp({
   apiKey: 'AIzaSyDaE0KAK-Ib26BqY5QD5DPPh_O60yPjjqU',
-  authDomain: 'tung-healing-budget.firebaseapp.com',
+  // 登入中轉頁用「目前這個網址」：iPhone Safari 會擋跨網域的登入交接（登入完又跳回登入頁）。
+  // web.app 的 /__/auth/handler 由 Firebase Hosting 自動提供；Google OAuth 用戶端要加這個轉址網址。
+  authDomain: location.hostname === 'tung-healing-budget.web.app' ? 'tung-healing-budget.web.app' : 'tung-healing-budget.firebaseapp.com',
   projectId: 'tung-healing-budget',
   storageBucket: 'tung-healing-budget.firebasestorage.app',
   messagingSenderId: '242797878175',
@@ -181,10 +183,12 @@ const deleteItem = async (bookId, itemId) => {
 
 // ── 登入
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+// iPhone / iPad（含 App 內瀏覽器）popup 常常拿不到結果，一律走整頁轉址
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 async function signInGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  if (isStandalone()) return signInWithRedirect(auth, provider);
+  if (isStandalone() || isIOS()) return signInWithRedirect(auth, provider);
   try { await signInWithPopup(auth, provider); }
   catch (e) {
     if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return signInWithRedirect(auth, provider);
