@@ -593,6 +593,7 @@ function switchView(name) {
   if (name === 'home') renderHome();
   if (name === 'calendar') renderCalendar();
   if (name === 'reports') renderReports();
+  if (name === 'accounts') renderAccountsView();
   if (name === 'profile') renderProfile();
   if (name === 'shared') renderShared();
 }
@@ -833,8 +834,42 @@ function renderReportAccounts() {
     </div>`;
   }).join('');
 }
+let acctViewSel = null;
+function renderAccountsView() {
+  ensureAccounts();
+  const hide = state.hideBalance;
+  const bals = state.accounts.map(a => ({ a, b: accountBalance(a) }));
+  const have = round2(bals.filter(x => x.a.type !== 'card').reduce((s, x) => s + x.b, 0));
+  const owe = round2(bals.filter(x => x.a.type === 'card' && x.b < 0).reduce((s, x) => s - x.b, 0));
+  const money = (v) => hide ? '✱✱✱' : (v < 0 ? '-$' : '$') + fmt(v);
+  $('#acctHero').innerHTML = `
+    <div><small>現有的錢</small><b>${money(have)}</b></div>
+    <div><small>信用卡未繳</small><b class="${owe ? 'exp' : ''}">${money(owe)}</b></div>`;
+  $('#acctList').innerHTML = bals.map(({ a, b }) => {
+    const t = wType(a);
+    let val = money(b), cls = b < 0 ? 'neg' : '';
+    if (a.type === 'card') { val = hide ? '✱✱✱' : b < 0 ? `未繳 $${fmt(-b)}` : '已繳清'; cls = b < 0 ? 'neg' : 'muted'; }
+    return `<div class="acct-row${acctViewSel === a.id ? ' on' : ''}" data-a="${a.id}">
+      <span class="acct-ico">${t.ico}</span>
+      <span class="acct-nm">${escapeHtml(a.name)}<small>${t.name}</small></span>
+      <span class="acct-val ${cls}">${val}</span>
+    </div>`;
+  }).join('');
+  $$('#acctList .acct-row').forEach(r => { r.onclick = () => { acctViewSel = acctViewSel === r.dataset.a ? null : r.dataset.a; renderAccountsView(); }; });
+  // 點某個帳戶 → 下面列它的記錄
+  const sel = state.accounts.find(a => a.id === acctViewSel);
+  const wrap = $('#acctTxWrap');
+  if (!sel) { wrap.innerHTML = ''; return; }
+  const list = state.transactions.filter(t => t.account === sel.id).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 30);
+  wrap.innerHTML = `<div class="card" style="margin:0 16px 12px">
+    <div class="card-head"><div class="card-title">${wType(sel).ico} ${escapeHtml(sel.name)} 的記錄</div></div>
+    ${list.length ? `<div class="tx-card">${list.map(t => txItemHtml(t)).join('')}</div>` : `<div class="empty" style="padding:10px 0"><p>還沒有記錄</p></div>`}
+  </div>`;
+  wrap.querySelectorAll('.tx-item').forEach(el => {
+    el.onclick = () => { const tx = state.transactions.find(t => t.id === el.dataset.id); if (tx) openEntryDialog(tx); };
+  });
+}
 function renderReports() {
-  renderReportAccounts();
   const [y, m] = currentMonth.split('-').map(Number);
   const lastDay = new Date(y, m, 0).getDate();
   $('#reportRange').textContent = `${y}年${m}月 (${m}/1 ~ ${m}/${lastDay})`;
@@ -1249,6 +1284,7 @@ function saveEntry() {
   if (currentView === 'home') renderHome();
   else if (currentView === 'calendar') renderCalendar();
   else if (currentView === 'reports') renderReports();
+  else if (currentView === 'accounts') renderAccountsView();
 }
 
 function deleteEntry() {
@@ -1430,6 +1466,7 @@ function saveTransfer() {
   closeDialog('dlgTransfer');
   toast('轉帳完成');
   renderHome();
+  if (currentView === 'accounts') renderAccountsView();
 }
 
 // === 備份 / 還原 ===
@@ -1651,9 +1688,10 @@ function bindEvents() {
 
   // 轉帳
   $('#btnSaveTransfer').onclick = saveTransfer;
-  $('#btnAcctDone').onclick = () => { closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); };
+  $('#btnAcctDone').onclick = () => { closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); if (currentView === 'accounts') renderAccountsView(); };
   $$('#trKind button').forEach(b => { b.onclick = () => { trKind = b.dataset.k; fillTransferOptions(); }; });
-  $('#btnReportAccounts').onclick = () => { renderAccountEditor('#acctEditDlg'); openDialog('dlgAccounts'); };
+  $('#btnAcctManage').onclick = () => { renderAccountEditor('#acctEditDlg'); openDialog('dlgAccounts'); };
+  $('#btnAcctTransfer').onclick = () => { trKind = 'account'; openTransferDialog(); };
 
   // Dialog 關閉
   $$('[data-close]').forEach(el => {

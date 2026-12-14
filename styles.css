@@ -606,3 +606,14 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 
 .tx-wallet.acct { background: var(--hover); color: var(--ink-soft); }
 #entryAcctChips { flex-wrap: wrap; overflow: visible; }
+
+/* 帳戶頁 */
+.acct-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 16px 12px; }
+.acct-hero > div { background: linear-gradient(135deg, #6F99D0, #94B3E2); color: #fff; border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--sh); }
+.acct-hero > div:last-child { background: var(--card); color: var(--ink); }
+.acct-hero small { display: block; font-size: 12px; opacity: .85; }
+.acct-hero b { font-family: var(--font-round); font-size: 22px; }
+.acct-hero b.exp { color: var(--exp); }
+.acct-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 16px 12px; }
+.acct-actions button { padding: 11px; border-radius: 14px; background: var(--card); box-shadow: var(--sh); color: var(--blue-deep); font-weight: 700; font-size: 13.5px; }
+#acctList .acct-row.on { margin: 0 -8px; padding: 10px 8px; }

@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=15" />
+<link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
 
@@ -130,13 +130,24 @@
   </div>
 
   <!-- ============== 報表頁 ============== -->
+  <div class="view" data-view="accounts">
+    <div class="page-head">
+      <div class="page-title">帳戶</div>
+    </div>
+    <div class="acct-hero" id="acctHero"></div>
+    <div class="acct-actions">
+      <button id="btnAcctTransfer">⇄ 轉帳／繳卡費</button>
+      <button id="btnAcctManage">＋ 新增／編輯帳戶</button>
+    </div>
+    <div class="card" style="margin:0 16px 12px">
+      <div id="acctList"></div>
+    </div>
+    <div id="acctTxWrap"></div>
+  </div>
+
   <div class="view" data-view="reports">
     <div class="page-head">
       <div class="page-title">報表</div>
-    </div>
-    <div class="card" style="margin:0 16px 12px">
-      <div class="card-head"><div class="card-title">付款方式餘額</div><span class="card-link" id="btnReportAccounts">管理 ›</span></div>
-      <div id="reportAccounts"></div>
     </div>
     <div class="report-range" id="reportRange">—</div>
     <div class="report-stats-3">
@@ -180,7 +191,7 @@
     <div class="section-title">錢包</div>
     <div class="profile-card" id="walletEdit"></div>
 
-    <div class="section-title">付款方式</div>
+    <div class="section-title">帳戶（付款方式）</div>
     <div class="profile-card" id="acctEdit"></div>
 
     <div class="section-title">分類</div>
@@ -215,8 +226,9 @@
     <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
     <span>日曆</span>
   </button>
-  <button class="nav-item nav-fab" data-nav="add" aria-label="記一筆">
-    <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+  <button class="nav-item" data-nav="accounts">
+    <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg></span>
+    <span>帳戶</span>
   </button>
   <button class="nav-item" data-nav="shared">
     <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2c3.2-.4 5.5 1.8 5.5 5"/></svg></span>
@@ -563,7 +575,7 @@
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:34px"></span>
-      <div class="title">付款方式</div>
+      <div class="title">帳戶</div>
       <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="dialog-body">
@@ -738,8 +750,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=15"></script>
-<script type="module" src="cloud.js?v=15"></script>
+<script src="app.js?v=16"></script>
+<script type="module" src="cloud.js?v=16"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
