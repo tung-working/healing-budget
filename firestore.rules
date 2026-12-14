@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    // 個人帳：只有本人能讀寫
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+      match /{doc=**} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // 共同帳本。帳本 ID 是 20 碼亂數，拿到邀請連結（= 知道 ID）才讀得到單一本；
+    // 列表查詢只會列出自己是成員的帳本。
+    match /books/{bookId} {
+      function isMember() { return signedIn() && request.auth.uid in resource.data.memberUids; }
+      // 拿邀請連結加入：只能把「自己」加進 memberUids，其他欄位一律不准動
+      function joiningSelf() {
+        return signedIn()
+          && !(request.auth.uid in resource.data.memberUids)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
+          && request.resource.data.memberUids.hasAll(resource.data.memberUids)
+          && request.auth.uid in request.resource.data.memberUids;
+      }
+      allow get: if signedIn();
+      allow list: if signedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid];
+      allow update: if (isMember() && request.resource.data.ownerUid == resource.data.ownerUid) || joiningSelf();
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      match /items/{itemId} {
+        function bookMember() {
+          return signedIn() && request.auth.uid in get(/databases/$(database)/documents/books/$(bookId)).data.memberUids;
+        }
+        allow read, write: if bookMember();
+      }
+    }
+  }
+}

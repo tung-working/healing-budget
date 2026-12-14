@@ -1,26 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#DEEEF6"/>
-      <stop offset="100%" stop-color="#89B6CE"/>
+      <stop offset="0%" stop-color="#6F99D0"/>
+      <stop offset="60%" stop-color="#94B3E2"/>
+      <stop offset="100%" stop-color="#C9C8EA"/>
     </linearGradient>
   </defs>
-  <rect width="192" height="192" rx="36" ry="36" fill="url(#bg)"/>
-  <!-- 雲 -->
-  <path d="M40 60 Q30 60 30 50 Q30 40 42 40 Q44 32 54 32 Q64 32 68 40 Q78 38 84 46 Q92 44 96 52 Q108 52 108 60 Q108 66 100 66 L46 66 Q40 66 40 60 Z" fill="#FFFFFF" opacity="0.7"/>
-  <!-- 大貓咪 -->
-  <g transform="translate(36 78)">
-    <ellipse cx="60" cy="58" rx="48" ry="14" fill="#FFFFFF" stroke="#2C3E50" stroke-width="3"/>
-    <circle cx="32" cy="44" r="22" fill="#FFFFFF" stroke="#2C3E50" stroke-width="3"/>
-    <path d="M18 30 L14 14 L30 28 Z" fill="#FFFFFF" stroke="#2C3E50" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M46 30 L50 14 L34 28 Z" fill="#FFFFFF" stroke="#2C3E50" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="25" cy="44" r="2.5" fill="#2C3E50"/>
-    <circle cx="40" cy="44" r="2.5" fill="#2C3E50"/>
-    <path d="M28 52 Q32 56 36 52" fill="none" stroke="#2C3E50" stroke-width="2.5" stroke-linecap="round"/>
-    <line x1="6" y1="46" x2="20" y2="48" stroke="#2C3E50" stroke-width="1.5"/>
-    <line x1="58" y1="46" x2="44" y2="48" stroke="#2C3E50" stroke-width="1.5"/>
-    <path d="M104 56 Q120 40 110 28" fill="none" stroke="#2C3E50" stroke-width="3" stroke-linecap="round"/>
-    <!-- $ symbol -->
-    <text x="80" y="62" font-family="Patrick Hand, cursive" font-size="22" fill="#89B6CE" font-weight="bold">$</text>
+  <rect width="192" height="192" rx="42" fill="url(#bg)"/>
+  <g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="44" y="56" width="104" height="84" rx="16"/>
+    <path d="M44 82 h104"/>
+    <path d="M44 82 l52 30 l52 -30"/>
   </g>
 </svg>

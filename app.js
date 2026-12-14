@@ -1,5 +1,7 @@
-// === 收支小本本 v2 ===
-// 純前端 PWA，資料只存使用者自己的手機 localStorage
+// === CoWallet v3 ===
+// 兩種模式：
+//   local：不登入，資料只存這支手機 localStorage（STORAGE_KEY）
+//   cloud：登入後資料存 Firebase（cloud.js），localStorage 只當快取（hb-cloud-<uid>）
 
 const STORAGE_KEY = 'healing-budget-v1';
 
@@ -57,6 +59,13 @@ let calcVisible = false;
 let pickerSource = 'grid';
 let pickerCatIdx = 0;
 let pickedEmoji = '📌';
+let prevView = 'home';
+const MODE_KEY = 'hb-mode';          // 'local' | 'cloud'
+let cloudUser = null;                // { uid, email, name }
+let books = [];                      // 共同帳本（雲端）
+let bookItems = {};                  // bookId -> items[]
+let currentBookId = null;
+let bookTab = 'items';
 
 // === Emoji picker 資料 ===
 const EMOJI_GROUPS = [
@@ -71,7 +80,8 @@ const EMOJI_GROUPS = [
 ];
 
 // 圓餅圖配色（依分類順序循環）
-const DONUT_COLORS = ['#F5A5A5', '#A8D5BA', '#F5D78E', '#B5D7E7', '#C8B6D9', '#F8B5B5', '#FCEBC5', '#E8DAEF', '#FFE0CF', '#D4E8D4'];
+const DONUT_COLORS = ['#5B8DC6', '#F2A7BF', '#8FC1A3', '#F2C76E', '#A99BD6', '#7FB7D9', '#E89A84', '#B5C2D1', '#C9A6D9', '#9CCFC4'];
+const MEMBER_COLORS = ['#5B8DC6', '#E58BA8', '#6FAE85', '#D9A441', '#8E7CC3', '#4FA3C7', '#D9806A', '#7C8EA3'];
 
 // === 工具 ===
 const $ = (s) => document.querySelector(s);
@@ -90,7 +100,14 @@ function loadData() {
     return { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...JSON.parse(raw) };
   } catch { return JSON.parse(JSON.stringify(DEFAULT_DATA)); }
 }
-function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function saveData() {
+  if (cloudUser) {
+    try { localStorage.setItem('hb-cloud-' + cloudUser.uid, JSON.stringify(state)); } catch {}
+    if (window.Cloud) window.Cloud.pushState(state).catch(e => { console.warn(e); toast('同步失敗，稍後會再試'); });
+  } else {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+}
 function emojiOf(tag) { return state.tagEmojis[tag] || DEFAULT_TAG_EMOJI[tag] || '📌'; }
 function twemojiUrl(emoji) {
   if (!emoji) return '';
@@ -151,15 +168,12 @@ function renderLoansDialog() {
   if (showList.length === 0) {
     if (activeLoanTab === 'active') {
       list.innerHTML = `<div class="empty">
-        <div class="empty-emoji">💳</div>
-        <p>沒有借貸往來，輕鬆～</p>
-        <small>點右上 + 新增借貸或貸款</small>
+        <p>沒有進行中的借貸</p>
+        <small>點右上 ＋ 新增借貸或貸款</small>
       </div>`;
     } else {
       list.innerHTML = `<div class="empty">
-        <div class="empty-emoji">✓</div>
         <p>還沒有已結清的借貸</p>
-        <small>慢慢還、慢慢結清就好 ♡</small>
       </div>`;
     }
     return;
@@ -360,14 +374,21 @@ function toast(msg) {
 
 // === View 路由 ===
 function switchView(name) {
-  if (name === 'add') { openEntryDialog(); return; }
+  if (name === 'add') {
+    if (currentView === 'shared' && currentBookId) openSharedForm();
+    else openEntryDialog();
+    return;
+  }
+  if (name !== 'profile') prevView = name;
   currentView = name;
+  window.scrollTo(0, 0);
   $$('.view').forEach(v => v.classList.toggle('active', v.dataset.view === name));
   $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.nav === name));
   if (name === 'home') renderHome();
   if (name === 'calendar') renderCalendar();
   if (name === 'reports') renderReports();
   if (name === 'profile') renderProfile();
+  if (name === 'shared') renderShared();
 }
 
 // === 篩選 ===
@@ -391,20 +412,17 @@ function renderHome() {
   // 錢包 chips
   renderHomeWalletChips();
 
-  // 問候語
-  const h = new Date().getHours();
-  let greet = '今天也要好好記帳喔！';
-  if (h < 12) greet = '早安，今天也要好好記帳喔！';
-  else if (h < 18) greet = '午安，記得記下今天花了什麼～';
-  else greet = '晚安，今天的帳記了嗎？';
+  // 問候語 + 日期
+  const now = new Date();
+  const h = now.getHours();
+  const hello = h < 5 ? '夜深了' : h < 12 ? '早安' : h < 18 ? '午安' : '晚安';
+  const nm = cloudUser && (cloudUser.name || cloudUser.email.split('@')[0]);
+  const greet = nm ? `${hello}，${nm}` : `${hello}，今天也輕鬆記一筆`;
   $('#greetMain').textContent = greet;
-  // 副標：顯示目前篩選的錢包
-  const subEl = $('#greetSub');
-  if (currentWallet === 'all') subEl.textContent = '慢慢記、慢慢存';
-  else {
-    const w = state.wallets.find(x => x.id === currentWallet);
-    subEl.textContent = `現在看：${w?.name || ''}`;
-  }
+  const WD = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+  $('#heroDate').textContent = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}  ${WD[now.getDay()]}`;
+  const wSel = state.wallets.find(x => x.id === currentWallet);
+  $('#balanceLbl').textContent = wSel ? `${wSel.name} 餘額` : '目前餘額';
 
   // 今日
   const today = txInDay(todayISO());
@@ -435,7 +453,7 @@ function renderHome() {
   const mSave = mInc - mExp;
   $('#mIncome').textContent = fmt(mInc);
   $('#mExpense').textContent = fmt(mExp);
-  $('#mSave').textContent = fmt(mSave);
+  $('#mSave').textContent = (mSave < 0 ? '-$' : '$') + fmt(mSave);
 
   const [y, m] = currentMonth.split('-').map(Number);
   const lastDay = new Date(y, m, 0).getDate();
@@ -459,9 +477,8 @@ function renderHome() {
   const list = $('#recentList');
   if (recent.length === 0) {
     list.innerHTML = `<div class="empty">
-      <div class="empty-emoji">📒</div>
-      <p>還沒有記錄喔</p>
-      <small>記下第一筆，錢錢就會慢慢清楚 ♡</small>
+      <p>還沒有記錄</p>
+      <small>按下方 ＋ 記下第一筆</small>
     </div>`;
   } else {
     list.innerHTML = recent.map(t => txItemHtml(t)).join('');
@@ -494,7 +511,7 @@ function renderHomeWalletChips() {
   const wrap = $('#homeWalletChips');
   if (!wrap) return;
   wrap.innerHTML = '';
-  const all = [{ id: 'all', name: '全部錢包' }, ...state.wallets];
+  const all = [{ id: 'all', name: '全部' }, ...state.wallets];
   all.forEach(w => {
     const btn = document.createElement('button');
     btn.className = 'wallet-chip' + (currentWallet === w.id ? ' active' : '');
@@ -561,9 +578,7 @@ function renderCalendar() {
   const list = $('#calDayList');
   if (dayTx.length === 0) {
     list.innerHTML = `<div class="empty">
-      <div class="empty-emoji">📅</div>
-      <p>這天還沒有記錄</p>
-      <small>休息日也是好日子 ♡</small>
+      <p>這天沒有記錄</p>
     </div>`;
   } else {
     list.innerHTML = dayTx.map(t => txItemHtml(t)).join('');
@@ -589,7 +604,7 @@ function renderReports() {
   const exp = monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   $('#rIncome').textContent = fmt(inc);
   $('#rExpense').textContent = fmt(exp);
-  $('#rSave').textContent = fmt(inc - exp);
+  $('#rSave').textContent = (inc - exp < 0 ? '-$' : '$') + fmt(inc - exp);
 
   // === Donut: 支出分類比例 ===
   renderDonut(monthTx.filter(t => t.type === 'expense'));
@@ -606,12 +621,8 @@ function renderDonut(expTx) {
   totalEl.textContent = '$' + fmt(total);
 
   if (total === 0) {
-    svg.innerHTML = `<circle cx="50" cy="50" r="40" fill="none" stroke="#F0E8DC" stroke-width="14"/>`;
-    legend.innerHTML = `<div style="text-align:center;width:100%;padding:14px 0">
-      <div style="font-size:32px;opacity:0.5;margin-bottom:4px">📊</div>
-      <div style="color:var(--ink-soft);font-size:12px;font-weight:600">本月還沒有支出</div>
-      <small style="color:var(--ink-mute);font-size:10px;display:block;margin-top:4px">先去花一下再回來看看 ♡</small>
-    </div>`;
+    svg.innerHTML = `<circle cx="50" cy="50" r="40" fill="none" stroke="#EFEFEB" stroke-width="14"/>`;
+    legend.innerHTML = `<div style="text-align:center;width:100%;padding:14px 0;color:var(--ink-mute);font-size:13px;font-weight:600">本月還沒有支出</div>`;
     return;
   }
 
@@ -621,7 +632,7 @@ function renderDonut(expTx) {
 
   const cx = 50, cy = 50, r = 40, stroke = 14;
   let acc = 0;
-  let svgPaths = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#F0E8DC" stroke-width="${stroke}"/>`;
+  let svgPaths = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#EFEFEB" stroke-width="${stroke}"/>`;
   let legendHtml = '';
   items.forEach(([tag, amt], i) => {
     const pct = amt / total;
@@ -679,6 +690,7 @@ function renderBarChart() {
 // === 我的頁 render
 // ============================================
 function renderProfile() {
+  renderAccountCard();
   refreshBackupStatus();
   renderWalletEditor();
   renderTagEditor();
@@ -707,13 +719,13 @@ function renderWalletEditor() {
     row.className = 'wallet-edit-row';
     const canDelete = state.wallets.length > 1;
     row.innerHTML = `
-      <span style="font-size:18px">💼</span>
+      <span style="font-size:16px;width:32px;height:32px;border-radius:10px;background:var(--hover);display:grid;place-items:center">💼</span>
       <input type="text" value="${escapeHtml(w.name)}" maxlength="8" />
       <button class="del-btn" ${canDelete ? '' : 'disabled style="opacity:0.3"'}>×</button>
     `;
     const inp = row.querySelector('input');
     const del = row.querySelector('.del-btn');
-    inp.oninput = () => {
+    inp.onchange = () => {
       state.wallets[idx].name = inp.value.trim() || `錢包 ${idx+1}`;
       saveData();
     };
@@ -735,7 +747,7 @@ function renderWalletEditor() {
   const addRow = document.createElement('div');
   addRow.className = 'wallet-edit-row';
   addRow.innerHTML = `
-    <span style="font-size:18px;color:var(--green-deep)">＋</span>
+    <span style="font-size:18px;width:32px;text-align:center;color:var(--blue);font-weight:700">＋</span>
     <input type="text" placeholder="新增錢包名稱…" maxlength="8" />
     <button class="del-btn add">＋</button>
   `;
@@ -761,7 +773,7 @@ function renderTagEditor() {
     const row = document.createElement('div');
     row.className = 'wallet-edit-row';
     row.innerHTML = `
-      <button class="ico-btn-edit" style="border:none;background:transparent;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--paper)">${iconHtml(tag)}</button>
+      <button class="ico-btn-edit" style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--hover)">${iconHtml(tag)}</button>
       <input type="text" value="${escapeHtml(tag)}" maxlength="8" />
       <button class="del-btn">×</button>
     `;
@@ -769,9 +781,9 @@ function renderTagEditor() {
     const inp = row.querySelector('input');
     const del = row.querySelector('.del-btn');
     icoBtn.onclick = () => openEmojiPicker(tag);
-    inp.oninput = () => {
+    inp.onchange = () => {
       const newName = inp.value.trim();
-      if (!newName) return;
+      if (!newName || state.tags.includes(newName)) { inp.value = state.tags[idx]; return; }
       const old = state.tags[idx];
       state.tags[idx] = newName;
       state.transactions.forEach(t => { if (t.tag === old) t.tag = newName; });
@@ -780,6 +792,7 @@ function renderTagEditor() {
         delete state.tagEmojis[old];
       }
       saveData();
+      renderTagEditor();
     };
     del.onclick = () => {
       if (!confirm(`刪除分類「${tag}」？已使用此分類的紀錄會改成「其他」`)) return;
@@ -795,7 +808,7 @@ function renderTagEditor() {
   addRow.className = 'wallet-edit-row';
   addRow.style.cursor = 'pointer';
   addRow.innerHTML = `
-    <span style="font-size:18px;width:32px;text-align:center;color:var(--green-deep);font-weight:700">＋</span>
+    <span style="font-size:18px;width:32px;text-align:center;color:var(--blue);font-weight:700">＋</span>
     <div style="flex:1;font-size:14px;color:var(--ink-soft);font-weight:600">新增分類…</div>
     <button class="del-btn add">＋</button>
   `;
@@ -1117,8 +1130,8 @@ function daysSinceBackup() {
 }
 function exportJSON() {
   const payload = {
-    app: '收支小本本',
-    version: 2,
+    app: 'CoWallet',
+    version: 3,
     exportedAt: new Date().toISOString(),
     state: {
       wallets: state.wallets,
@@ -1134,13 +1147,13 @@ function exportJSON() {
   const a = document.createElement('a');
   const count = state.transactions.length;
   a.href = url;
-  a.download = `收支小本本_備份_${todayISO()}_${count}筆.json`;
+  a.download = `CoWallet_備份_${todayISO()}_${count}筆.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   state.lastBackupAt = new Date().toISOString();
   saveData();
   refreshBackupStatus();
-  alert(`✓ 已產生備份檔（${count} 筆）\n\n👉 請存到 LINE Keep / Google Drive / iCloud，換手機時就能還原。`);
+  alert(`已產生備份檔（${count} 筆）\n\n共同帳本存在雲端，不在備份檔裡。`);
 }
 function importJSON() {
   const inp = document.createElement('input');
@@ -1200,7 +1213,7 @@ function refreshBackupStatus() {
 }
 function clearAll() {
   if (!confirm('真的要清除全部資料嗎？')) return;
-  if (!confirm('再確認一次：所有紀錄、錢包、分類、預算都會消失！')) return;
+  if (!confirm(cloudUser ? '再確認一次：帳號裡所有個人紀錄、錢包、分類、預算都會刪除（共同帳本不受影響）' : '再確認一次：所有紀錄、錢包、分類、預算都會消失！')) return;
   state = JSON.parse(JSON.stringify(DEFAULT_DATA));
   saveData();
   currentMonth = todayISO().slice(0, 7);
@@ -1220,6 +1233,7 @@ function bindEvents() {
 
   // 首頁
   $('#btnGoProfile').onclick = () => switchView('profile');
+  $('#btnProfileBack').onclick = () => switchView(prevView || 'home');
   $('#btnToggleEye').onclick = () => {
     state.hideBalance = !state.hideBalance;
     saveData();
@@ -1285,14 +1299,6 @@ function bindEvents() {
   };
   $('#btnCalMonthPicker').onclick = openMonthPicker;
 
-  // 報表
-  $$('#trendToggle button').forEach(b => {
-    b.onclick = () => {
-      $$('#trendToggle button').forEach(x => x.classList.toggle('active', x === b));
-      // 簡化：只實作月，週/日先 placeholder
-      renderBarChart();
-    };
-  });
 
   // 我的
   $('#btnBackupJSON').onclick = exportJSON;
@@ -1350,4 +1356,734 @@ function bindEvents() {
 
 // === 啟動 ===
 bindEvents();
+bindSharedEvents();
+bindAuthEvents();
+captureJoinLink();
+if (localStorage.getItem(MODE_KEY) === 'cloud') {
+  // 上次是登入狀態：先用快取畫面，等 cloud.js 確認登入
+  const last = localStorage.getItem('hb-last-uid');
+  const cached = last && localStorage.getItem('hb-cloud-' + last);
+  if (cached) { try { state = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...JSON.parse(cached) }; } catch {} }
+}
 switchView('home');
+setTimeout(() => { if (!window.Cloud && localStorage.getItem(MODE_KEY) !== 'local' && !cloudUser) showAuth(); }, 6000);
+
+// ============================================
+// === 登入 / 雲端模式
+// ============================================
+let authIsSignup = false;
+
+function showAuth() {
+  $('#authJoinHint').hidden = !localStorage.getItem('hb-pending-join');
+  $('#authErr').textContent = '';
+  $('#authScreen').classList.add('show');
+}
+function hideAuth() { $('#authScreen').classList.remove('show'); }
+
+function authErrorText(e) {
+  const c = (e && e.code) || '';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Email 或密碼不對';
+  if (c.includes('email-already-in-use')) return '這個 Email 已經註冊過，請直接登入';
+  if (c.includes('weak-password')) return '密碼至少要 6 碼';
+  if (c.includes('invalid-email')) return 'Email 格式不對';
+  if (c.includes('popup-closed') || c.includes('cancelled-popup')) return '';
+  if (c.includes('network')) return '網路連不上，請稍後再試';
+  if (c.includes('operation-not-allowed') || c.includes('configuration-not-found')) return '登入功能尚未開通';
+  return '登入失敗：' + (c || (e && e.message) || '');
+}
+
+function bindAuthEvents() {
+  $('#btnGoogle').onclick = async () => {
+    if (!window.Cloud) { $('#authErr').textContent = '連線中，請稍等一下再按'; return; }
+    $('#authErr').textContent = '';
+    try { await window.Cloud.signInGoogle(); }
+    catch (e) { $('#authErr').textContent = authErrorText(e); }
+  };
+  $('#btnEmailAuth').onclick = async () => {
+    if (!window.Cloud) { $('#authErr').textContent = '連線中，請稍等一下再按'; return; }
+    const email = $('#authEmail').value.trim();
+    const pw = $('#authPw').value;
+    if (!email || !pw) { $('#authErr').textContent = '請填 Email 和密碼'; return; }
+    $('#btnEmailAuth').disabled = true;
+    $('#authErr').textContent = '';
+    try {
+      if (authIsSignup) await window.Cloud.signUpEmail(email, pw);
+      else await window.Cloud.signInEmail(email, pw);
+    } catch (e) { $('#authErr').textContent = authErrorText(e); }
+    $('#btnEmailAuth').disabled = false;
+  };
+  $('#authSwitch').onclick = () => {
+    authIsSignup = !authIsSignup;
+    $('#btnEmailAuth').textContent = authIsSignup ? '註冊' : '登入';
+    $('#authSwitch').textContent = authIsSignup ? '已經有帳號？登入' : '還沒有帳號？註冊';
+    $('#authPw').autocomplete = authIsSignup ? 'new-password' : 'current-password';
+  };
+  $('#authForgot').onclick = async () => {
+    const email = $('#authEmail').value.trim();
+    if (!email) { $('#authErr').textContent = '先在上面填 Email，再按忘記密碼'; return; }
+    try { await window.Cloud.resetPassword(email); $('#authErr').textContent = '已寄出重設密碼信，請收信'; }
+    catch (e) { $('#authErr').textContent = authErrorText(e); }
+  };
+  $('#btnUseLocal').onclick = () => {
+    localStorage.setItem(MODE_KEY, 'local');
+    hideAuth();
+    state = loadData();
+    switchView('home');
+  };
+}
+
+function renderAccountCard() {
+  const el = $('#accountCard');
+  if (cloudUser) {
+    el.innerHTML = `
+      <div class="profile-row" style="cursor:default">
+        <div class="lead">☁️</div>
+        <div class="name">${escapeHtml(cloudUser.name || cloudUser.email)}<small>${escapeHtml(cloudUser.email)} · 已同步到雲端</small></div>
+      </div>
+      <div class="profile-row" id="rowSignOut">
+        <div class="lead">↩</div>
+        <div class="name">登出</div>
+        <div class="trail">›</div>
+      </div>`;
+    $('#rowSignOut').onclick = async () => {
+      if (!confirm('要登出嗎？資料都在雲端，下次登入就會回來。')) return;
+      localStorage.removeItem(MODE_KEY);
+      await window.Cloud.signOut();
+    };
+    $('#storageNote').innerHTML = '資料存在你的帳號裡，換手機登入同一個帳號就能接著用。';
+  } else {
+    el.innerHTML = `
+      <div class="profile-row" id="rowSignIn">
+        <div class="lead">☁️</div>
+        <div class="name">登入帳號<small>存到雲端，換手機也能接著用；還能用共同帳本</small></div>
+        <div class="trail">›</div>
+      </div>`;
+    $('#rowSignIn').onclick = showAuth;
+    $('#storageNote').innerHTML = '目前資料只存在這支手機裡，記得偶爾備份。';
+  }
+}
+
+// cloud.js 回呼
+window.App = {
+  onCloudLoaded() {},
+  onAuthError(e) { const t = authErrorText(e); if (t) { showAuth(); $('#authErr').textContent = t; } },
+  onAuth(user) {
+    cloudUser = user;
+    if (user) {
+      localStorage.setItem(MODE_KEY, 'cloud');
+      localStorage.setItem('hb-last-uid', user.uid);
+      hideAuth();
+      const cached = localStorage.getItem('hb-cloud-' + user.uid);
+      if (cached) { try { state = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...JSON.parse(cached) }; } catch {} }
+      rerender();
+      handlePendingJoin();
+    } else {
+      books = []; bookItems = {}; currentBookId = null;
+      if (localStorage.getItem(MODE_KEY) === 'local') { rerender(); return; }
+      state = loadData();
+      localStorage.removeItem(MODE_KEY);
+      switchView('home');
+      showAuth();
+    }
+  },
+  onRemoteInitial({ settings, tx }) {
+    if (!settings && tx.length === 0) {
+      // 這個帳號雲端還沒有資料
+      const local = loadData();
+      const n = local.transactions.length;
+      if ((n > 0 || (local.loans || []).length > 0) &&
+          confirm(`這支手機裡有 ${n} 筆記錄，要上傳到你的帳號嗎？\n\n按「取消」則從空白開始（手機裡的資料不會刪除）。`)) {
+        state = local;
+      } else {
+        state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      }
+      saveData();
+    } else {
+      state = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...(settings || {}), transactions: tx };
+      try { localStorage.setItem('hb-cloud-' + cloudUser.uid, JSON.stringify(state)); } catch {}
+    }
+    rerender();
+  },
+  onRemoteSettings(d) { Object.assign(state, d); cacheCloud(); rerender(); },
+  onRemoteTx(list) { state.transactions = list; cacheCloud(); rerender(); },
+  onBooks(list) {
+    books = list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    if (currentBookId && !books.find(b => b.id === currentBookId)) currentBookId = null;
+    if (currentView === 'shared') renderShared();
+  },
+  onBookItems(id, items) {
+    bookItems[id] = items;
+    if (currentView === 'shared') renderShared();
+  },
+};
+function cacheCloud() { if (cloudUser) try { localStorage.setItem('hb-cloud-' + cloudUser.uid, JSON.stringify(state)); } catch {} }
+
+// 遠端更新時重畫目前頁面（正在打字就先不動）
+function rerender() {
+  const a = document.activeElement;
+  if (a && a.closest && a.closest('.view') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+  if (currentView === 'home') renderHome();
+  else if (currentView === 'calendar') renderCalendar();
+  else if (currentView === 'reports') renderReports();
+  else if (currentView === 'profile') renderProfile();
+  else if (currentView === 'shared') renderShared();
+}
+
+// ============================================
+// === 共同帳本
+// ============================================
+const BOOK_EMOJIS = ['🏠', '✈️', '🍽️', '💑', '👨‍👩‍👧', '🎉', '🛒', '🚗', '💼', '🐱', '🎮', '🏕️'];
+
+// 邀請連結：?join=<bookId>
+function captureJoinLink() {
+  const p = new URLSearchParams(location.search);
+  const j = p.get('join');
+  if (j) {
+    localStorage.setItem('hb-pending-join', j);
+    history.replaceState(null, '', location.pathname);
+    if (localStorage.getItem(MODE_KEY) === 'local') {
+      // 只用手機模式的人點了邀請連結 → 要登入
+      showAuth();
+    }
+  }
+}
+function parseJoinCode(text) {
+  const t = (text || '').trim();
+  const m = t.match(/[?&]join=([A-Za-z0-9]+)/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9]{15,30}$/.test(t) ? t : null;
+}
+async function handlePendingJoin() {
+  const id = localStorage.getItem('hb-pending-join');
+  if (!id || !cloudUser || !window.Cloud) return;
+  localStorage.removeItem('hb-pending-join');
+  await joinBookById(id);
+}
+async function joinBookById(id) {
+  try {
+    const b = await window.Cloud.joinBook(id);
+    toast(`已加入「${b.name}」`);
+    currentBookId = id;
+    bookTab = 'items';
+    switchView('shared');
+    if (!(b.me || {})[cloudUser.uid]) setTimeout(() => openBookForm(books.find(x => x.id === id) || b, true), 400);
+  } catch (e) {
+    toast(e.message === 'not-found' ? '找不到這本帳本，連結可能失效了' : '加入失敗，請再試一次');
+  }
+}
+
+function memberName(book, id) { return (book.members.find(m => m.id === id) || {}).name || '（已移除）'; }
+function memberColor(book, id) {
+  const i = book.members.findIndex(m => m.id === id);
+  return MEMBER_COLORS[(i < 0 ? 0 : i) % MEMBER_COLORS.length];
+}
+function myMemberId(book) { return cloudUser && book.me ? book.me[cloudUser.uid] : null; }
+function avatarHtml(book, id) {
+  const n = memberName(book, id);
+  return `<div class="avatar" style="background:${memberColor(book, id)}">${escapeHtml([...n][0] || '?')}</div>`;
+}
+const round2 = (n) => Math.round(n * 100) / 100;
+const fmt2 = (n) => {
+  const v = Math.abs(round2(n));
+  return Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+function bookBalances(book) {
+  const bal = {};
+  book.members.forEach(m => { bal[m.id] = 0; });
+  (bookItems[book.id] || []).forEach(it => {
+    if (it.kind === 'settle') {
+      bal[it.from] = (bal[it.from] || 0) + it.amount;
+      bal[it.to] = (bal[it.to] || 0) - it.amount;
+    } else {
+      bal[it.payer] = (bal[it.payer] || 0) + it.amount;
+      Object.entries(it.shares || {}).forEach(([mid, a]) => { bal[mid] = (bal[mid] || 0) - a; });
+    }
+  });
+  Object.keys(bal).forEach(k => { bal[k] = round2(bal[k]); });
+  return bal;   // 正 = 應該收回、負 = 應該付出
+}
+// 用最少筆數算出「誰付給誰」
+function settleSuggestions(bal) {
+  const cred = [], debt = [];
+  Object.entries(bal).forEach(([id, v]) => {
+    if (v > 0.004) cred.push({ id, v });
+    else if (v < -0.004) debt.push({ id, v: -v });
+  });
+  cred.sort((a, b) => b.v - a.v); debt.sort((a, b) => b.v - a.v);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < debt.length && j < cred.length) {
+    const amt = round2(Math.min(debt[i].v, cred[j].v));
+    if (amt > 0) out.push({ from: debt[i].id, to: cred[j].id, amount: amt });
+    debt[i].v = round2(debt[i].v - amt); cred[j].v = round2(cred[j].v - amt);
+    if (debt[i].v <= 0.004) i++;
+    if (cred[j].v <= 0.004) j++;
+  }
+  return out;
+}
+function bookTotal(book) {
+  return round2((bookItems[book.id] || []).filter(it => it.kind !== 'settle').reduce((s, it) => s + it.amount, 0));
+}
+
+function renderShared() {
+  const root = $('#sharedRoot');
+  const book = currentBookId && books.find(b => b.id === currentBookId);
+  if (book) { renderBookDetail(root, book); return; }
+  currentBookId = null;
+
+  let html = `<div class="page-head">
+    <div class="page-title">共同帳本</div>
+    ${cloudUser ? `<button class="icon-btn" id="btnNewBook" aria-label="新增帳本"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>` : ''}
+  </div>`;
+  if (!cloudUser) {
+    html += `<div class="card need-login">
+      <div class="empty" style="padding:10px 0 4px"><p>共同帳本要登入才能用</p><small>登入後可以邀請家人、室友、旅伴一起記</small></div>
+      <button class="btn-primary" id="btnSharedLogin" style="width:100%;margin:14px 0 0">登入</button>
+    </div>`;
+    root.innerHTML = html;
+    $('#btnSharedLogin').onclick = showAuth;
+    return;
+  }
+  if (books.length === 0) {
+    html += `<div class="card" style="margin:0 14px"><div class="empty"><p>還沒有共同帳本</p><small>按右上 ＋ 建一本，再把邀請連結傳給對方</small></div></div>`;
+  } else {
+    html += books.map(b => {
+      const me = myMemberId(b);
+      const bal = bookBalances(b);
+      let side = `<div class="amt">$${fmt2(bookTotal(b))}</div><small>總花費</small>`;
+      if (me && bal[me] !== undefined) {
+        const v = bal[me];
+        side = Math.abs(v) < 0.005
+          ? `<div class="amt" style="color:var(--ink-mute)">已結清</div><small>總花費 $${fmt2(bookTotal(b))}</small>`
+          : `<div class="amt ${v > 0 ? 'pos' : 'neg'}">$${fmt2(v)}</div><small>${v > 0 ? '你應收' : '你應付'}</small>`;
+      }
+      return `<div class="book-card" data-book="${b.id}">
+        <div class="book-ico">${iconHtml(null, b.emoji || '🏠')}</div>
+        <div class="book-body">
+          <div class="book-name">${escapeHtml(b.name)}</div>
+          <div class="book-meta">${b.members.map(m => escapeHtml(m.name)).join('、')}</div>
+        </div>
+        <div class="book-side">${side}</div>
+      </div>`;
+    }).join('');
+  }
+  html += `<div class="join-row">
+    <input id="joinInput" type="text" placeholder="貼上邀請連結加入帳本" />
+    <button class="mini-btn" id="btnJoin">加入</button>
+  </div>`;
+  root.innerHTML = html;
+  $('#btnNewBook').onclick = () => openBookForm(null);
+  root.querySelectorAll('.book-card').forEach(el => {
+    el.onclick = () => { currentBookId = el.dataset.book; bookTab = 'items'; window.scrollTo(0, 0); renderShared(); };
+  });
+  $('#btnJoin').onclick = () => {
+    const id = parseJoinCode($('#joinInput').value);
+    if (!id) { toast('看不懂這個連結'); return; }
+    $('#joinInput').value = '';
+    joinBookById(id);
+  };
+}
+
+function renderBookDetail(root, book) {
+  const items = (bookItems[book.id] || []).slice().sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+  const me = myMemberId(book);
+  const bal = bookBalances(book);
+  const total = bookTotal(book);
+
+  let mine = `<div class="mine" id="btnPickMe">點這裡選「我是誰」，就能看到你應收 / 應付多少 ›</div>`;
+  if (me && bal[me] !== undefined) {
+    const v = bal[me];
+    mine = `<div class="mine" id="btnGoSettle">${Math.abs(v) < 0.005 ? '你目前已經結清' : v > 0 ? `你應收 <b>$${fmt2(v)}</b>` : `你應付 <b>$${fmt2(v)}</b>`} ›</div>`;
+  }
+
+  let html = `<div class="page-head">
+    <button class="icon-btn" id="btnBookBack" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6 L9 12 L15 18"/></svg></button>
+    <div class="page-title">${escapeHtml(book.name)}</div>
+    <button class="icon-btn" id="btnShareBook" aria-label="邀請"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M19 8v6M16 11h6"/></svg></button>
+    <button class="icon-btn" id="btnEditBook" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4v16h16v-7"/><path d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+  </div>
+  <div class="book-hero">
+    <div class="lbl">總花費</div>
+    <div class="big">$${fmt2(total)}</div>
+    <div class="row">${book.members.map(m => `<span class="chip${m.id === me ? ' me' : ''}">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}</span>`).join('')}</div>
+    ${mine}
+  </div>
+  <div class="seg book-tabs" id="bookTabs">
+    <button data-tab="items" class="${bookTab === 'items' ? 'active' : ''}">明細</button>
+    <button data-tab="settle" class="${bookTab === 'settle' ? 'active' : ''}">結算</button>
+  </div>`;
+
+  if (bookTab === 'items') {
+    const exps = items.filter(it => it.kind !== 'settle');
+    if (exps.length === 0) {
+      html += `<div class="card" style="margin:0 14px"><div class="empty"><p>還沒有共同支出</p><small>按下方 ＋ 記第一筆</small></div></div>`;
+    } else {
+      let lastDate = '';
+      html += `<div style="margin:0 14px">`;
+      let open = false;
+      exps.forEach(it => {
+        if (it.date !== lastDate) {
+          if (open) html += `</div>`;
+          const wd = ['日','一','二','三','四','五','六'][new Date(it.date + 'T00:00:00').getDay()];
+          html += `<div class="date-sep">${it.date.slice(5).replace('-', '/')}（${wd}）</div><div class="tx-card">`;
+          open = true; lastDate = it.date;
+        }
+        const n = Object.keys(it.shares || {}).length;
+        const myShare = me && it.shares ? it.shares[me] : undefined;
+        html += `<div class="tx-item" data-item="${it.id}">
+          ${avatarHtml(book, it.payer)}
+          <div class="tx-body">
+            <div class="tx-title">${escapeHtml(it.title || '共同支出')}</div>
+            <div class="tx-meta">${escapeHtml(memberName(book, it.payer))} 付 · ${it.mode === 'custom' ? '自訂分' : '平分'}給 ${n} 人</div>
+          </div>
+          <div class="tx-amount neutral">$${fmt2(it.amount)}${myShare !== undefined ? `<small>我 $${fmt2(myShare)}</small>` : ''}</div>
+        </div>`;
+      });
+      if (open) html += `</div>`;
+      html += `</div>`;
+    }
+  } else {
+    const sugg = settleSuggestions(bal);
+    html += `<div class="card" style="margin:0 14px 12px">
+      <div class="card-head"><div class="card-title">怎麼還最簡單</div></div>
+      ${sugg.length === 0 ? `<div class="all-clear">大家都結清了 ✓</div>` : sugg.map((s, i) => `
+        <div class="settle-row">
+          ${avatarHtml(book, s.from)}
+          <div class="settle-txt"><b>${escapeHtml(memberName(book, s.from))}</b> 給 <b>${escapeHtml(memberName(book, s.to))}</b><span class="amt">$${fmt2(s.amount)}</span></div>
+          <button class="mini-btn" data-settle="${i}">已付清</button>
+        </div>`).join('')}
+    </div>
+    <div class="card" style="margin:0 14px 12px">
+      <div class="card-head"><div class="card-title">每個人的狀況</div></div>
+      ${book.members.map(m => {
+        const v = bal[m.id] || 0;
+        const paid = round2((bookItems[book.id] || []).filter(it => it.kind !== 'settle' && it.payer === m.id).reduce((s, it) => s + it.amount, 0));
+        const owe = round2((bookItems[book.id] || []).filter(it => it.kind !== 'settle').reduce((s, it) => s + ((it.shares || {})[m.id] || 0), 0));
+        return `<div class="bal-row">
+          ${avatarHtml(book, m.id)}
+          <div class="bal-name">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}<small>付了 $${fmt2(paid)} · 該負擔 $${fmt2(owe)}</small></div>
+          <div class="tx-amount ${Math.abs(v) < 0.005 ? 'neutral' : v > 0 ? 'income' : 'expense'}">${Math.abs(v) < 0.005 ? '結清' : (v > 0 ? '收 $' : '付 $') + fmt2(v)}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+    const settles = items.filter(it => it.kind === 'settle');
+    if (settles.length) {
+      html += `<div class="card" style="margin:0 14px 12px">
+        <div class="card-head"><div class="card-title">還款紀錄</div></div>
+        <div class="tx-card">${settles.map(it => `
+          <div class="tx-item" data-settle-item="${it.id}">
+            ${avatarHtml(book, it.from)}
+            <div class="tx-body">
+              <div class="tx-title">${escapeHtml(memberName(book, it.from))} → ${escapeHtml(memberName(book, it.to))}</div>
+              <div class="tx-meta">${it.date.slice(5).replace('-', '/')} · 點一下可刪除</div>
+            </div>
+            <div class="tx-amount neutral">$${fmt2(it.amount)}</div>
+          </div>`).join('')}</div>
+      </div>`;
+    }
+    root.innerHTML = html;
+    bindBookDetail(book);
+    root.querySelectorAll('[data-settle]').forEach(btn => {
+      btn.onclick = async () => {
+        const s = sugg[+btn.dataset.settle];
+        if (!confirm(`確認 ${memberName(book, s.from)} 已經付給 ${memberName(book, s.to)} $${fmt2(s.amount)}？`)) return;
+        await window.Cloud.saveItem(book.id, { id: uid(), kind: 'settle', from: s.from, to: s.to, amount: s.amount, date: todayISO(), createdAt: Date.now(), createdBy: cloudUser.uid });
+        toast('已記錄還款');
+      };
+    });
+    root.querySelectorAll('[data-settle-item]').forEach(el => {
+      el.onclick = async () => {
+        if (!confirm('刪除這筆還款紀錄？')) return;
+        await window.Cloud.deleteItem(book.id, el.dataset.settleItem);
+        toast('已刪除');
+      };
+    });
+    return;
+  }
+  html += `<button class="btn-primary" id="btnAddShared" style="margin-top:16px">＋ 記一筆共同支出</button>`;
+  root.innerHTML = html;
+  bindBookDetail(book);
+  $('#btnAddShared').onclick = () => openSharedForm();
+  root.querySelectorAll('[data-item]').forEach(el => {
+    el.onclick = () => openSharedForm((bookItems[book.id] || []).find(x => x.id === el.dataset.item));
+  });
+}
+
+function bindBookDetail(book) {
+  $('#btnBookBack').onclick = () => { currentBookId = null; renderShared(); };
+  $('#btnEditBook').onclick = () => openBookForm(book);
+  $('#btnShareBook').onclick = () => shareBook(book);
+  $$('#bookTabs button').forEach(b => { b.onclick = () => { bookTab = b.dataset.tab; renderShared(); }; });
+  const pick = $('#btnPickMe'); if (pick) pick.onclick = () => openBookForm(book, true);
+  const gs = $('#btnGoSettle'); if (gs) gs.onclick = () => { bookTab = 'settle'; renderShared(); };
+}
+
+async function shareBook(book) {
+  const url = `${location.origin}${location.pathname}?join=${book.id}`;
+  const text = `一起用「CoWallet」記「${book.name}」的共同支出，點連結加入：`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'CoWallet', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('邀請連結已複製，貼給對方就好'); }
+  catch { prompt('複製這個連結傳給對方：', url); }
+}
+
+// --- 帳本 新增 / 編輯 ---
+let bookForm = null;   // { id, name, emoji, members:[{id,name}], me }
+function openBookForm(book, focusMe = false) {
+  if (!cloudUser) { showAuth(); return; }
+  if (book) {
+    bookForm = { id: book.id, name: book.name, emoji: book.emoji || '🏠', members: book.members.map(m => ({ ...m })), me: myMemberId(book) || null, ownerUid: book.ownerUid };
+  } else {
+    const myName = (cloudUser.name || cloudUser.email.split('@')[0] || '我').slice(0, 8);
+    const mid = 'm' + uid();
+    bookForm = { id: null, name: '', emoji: '🏠', members: [{ id: mid, name: myName }], me: mid };
+  }
+  $('#bookFormTitle').textContent = book ? '帳本設定' : '新增共同帳本';
+  $('#bookName').value = bookForm.name;
+  $('#bookNewMember').value = '';
+  $('#btnDeleteBook').hidden = !(book && book.ownerUid === cloudUser.uid);
+  $('#btnLeaveBook').hidden = !(book && book.ownerUid !== cloudUser.uid);
+  renderBookForm();
+  openDialog('dlgBook');
+  if (focusMe) setTimeout(() => $('#bookMeLabel').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+}
+function memberUsed(memberId) {
+  if (!bookForm.id) return false;
+  return (bookItems[bookForm.id] || []).some(it =>
+    it.payer === memberId || it.from === memberId || it.to === memberId || (it.shares && it.shares[memberId] !== undefined));
+}
+function renderBookForm() {
+  $('#bookEmojiBtn').textContent = bookForm.emoji;
+  const wrap = $('#bookMembers');
+  wrap.innerHTML = '';
+  bookForm.members.forEach(m => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = m.name + '  ×';
+    b.onclick = () => {
+      if (bookForm.members.length <= 1) { toast('至少要有一位成員'); return; }
+      if (memberUsed(m.id)) { toast(`${m.name} 已經有記錄，不能移除`); return; }
+      if (!confirm(`移除成員「${m.name}」？`)) return;
+      bookForm.members = bookForm.members.filter(x => x.id !== m.id);
+      if (bookForm.me === m.id) bookForm.me = null;
+      renderBookForm();
+    };
+    wrap.appendChild(b);
+  });
+  const mp = $('#bookMePick');
+  mp.innerHTML = '';
+  bookForm.members.forEach(m => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = m.name;
+    b.className = bookForm.me === m.id ? 'active' : '';
+    b.onclick = () => { bookForm.me = bookForm.me === m.id ? null : m.id; renderBookForm(); };
+    mp.appendChild(b);
+  });
+}
+function addBookMember() {
+  const v = $('#bookNewMember').value.trim();
+  if (!v) return;
+  if (bookForm.members.some(m => m.name === v)) { toast('已經有這個名字'); return; }
+  if (bookForm.members.length >= 20) { toast('最多 20 位成員'); return; }
+  bookForm.members.push({ id: 'm' + uid(), name: v });
+  $('#bookNewMember').value = '';
+  renderBookForm();
+}
+async function saveBook() {
+  if ($('#bookNewMember').value.trim()) addBookMember();
+  const name = $('#bookName').value.trim();
+  if (!name) { toast('請填帳本名稱'); return; }
+  if (bookForm.members.length < 2) { toast('至少要有 2 位成員'); return; }
+  const data = { name, emoji: bookForm.emoji, members: bookForm.members, myMemberId: bookForm.me };
+  $('#btnSaveBook').disabled = true;
+  try {
+    if (bookForm.id) {
+      await window.Cloud.updateBook(bookForm.id, data);
+      toast('已更新');
+    } else {
+      const id = await window.Cloud.createBook(data);
+      currentBookId = id; bookTab = 'items';
+      toast('帳本建好了，按右上角邀請對方');
+    }
+    closeDialog('dlgBook');
+    renderShared();
+  } catch (e) { console.warn(e); toast('儲存失敗，請再試一次'); }
+  $('#btnSaveBook').disabled = false;
+}
+async function deleteBook() {
+  const b = books.find(x => x.id === bookForm.id);
+  if (!b) return;
+  if (!confirm(`刪除「${b.name}」？所有成員都會看不到，裡面的記錄全部刪除。`)) return;
+  try {
+    await window.Cloud.deleteBook(b.id, (bookItems[b.id] || []).map(x => x.id));
+    closeDialog('dlgBook');
+    currentBookId = null;
+    toast('已刪除');
+    renderShared();
+  } catch { toast('刪除失敗'); }
+}
+async function leaveBook() {
+  const b = books.find(x => x.id === bookForm.id);
+  if (!b) return;
+  if (!confirm(`退出「${b.name}」？記錄會保留給其他人，之後可以用邀請連結再加入。`)) return;
+  await window.Cloud.leaveBook(b.id);
+  closeDialog('dlgBook');
+  currentBookId = null;
+  toast('已退出');
+  renderShared();
+}
+
+// --- 共同支出 新增 / 編輯 ---
+let shForm = null;   // { id, payer, mode, parts:Set, custom:{} }
+function openSharedForm(item = null) {
+  const book = books.find(b => b.id === currentBookId);
+  if (!book) return;
+  const me = myMemberId(book);
+  shForm = {
+    id: item ? item.id : null,
+    createdAt: item ? item.createdAt : null,
+    payer: item ? item.payer : (me || book.members[0].id),
+    mode: item ? (item.mode || 'equal') : 'equal',
+    parts: new Set(item ? Object.keys(item.shares || {}) : book.members.map(m => m.id)),
+    custom: item && item.mode === 'custom' ? { ...item.shares } : {},
+  };
+  $('#sharedFormTitle').textContent = item ? '編輯共同支出' : '記一筆共同支出';
+  $('#btnDeleteShared').hidden = !item;
+  $('#shAmount').value = item ? item.amount : '';
+  $('#shTitle').value = item ? (item.title || '') : '';
+  $('#shDate').value = item ? item.date : todayISO();
+  renderSharedForm();
+  openDialog('dlgShared');
+  if (!item) setTimeout(() => $('#shAmount').focus(), 80);
+}
+function equalShares(total, ids) {
+  const cents = Math.round(total * 100);
+  const n = ids.length;
+  const base = Math.floor(cents / n), rem = cents - base * n;
+  const out = {};
+  ids.forEach((id, i) => { out[id] = (base + (i < rem ? 1 : 0)) / 100; });
+  return out;
+}
+function renderSharedForm() {
+  const book = books.find(b => b.id === currentBookId);
+  if (!book) return;
+  const pw = $('#shPayer');
+  pw.innerHTML = '';
+  book.members.forEach(m => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = m.name;
+    b.className = shForm.payer === m.id ? 'active' : '';
+    b.onclick = () => { shForm.payer = m.id; renderSharedForm(); };
+    pw.appendChild(b);
+  });
+  $$('#shMode button').forEach(b => b.classList.toggle('active', b.dataset.mode === shForm.mode));
+  renderShareRows();
+}
+function renderShareRows() {
+  const book = books.find(b => b.id === currentBookId);
+  const total = parseFloat($('#shAmount').value) || 0;
+  const list = $('#shShares');
+  const ids = book.members.map(m => m.id).filter(id => shForm.parts.has(id));
+  const eq = ids.length ? equalShares(total, ids) : {};
+  list.innerHTML = book.members.map(m => {
+    const on = shForm.parts.has(m.id);
+    const right = shForm.mode === 'custom'
+      ? `<input type="number" inputmode="decimal" data-cm="${m.id}" value="${shForm.custom[m.id] ?? ''}" placeholder="0" />`
+      : `<span class="calc">${on ? '$' + fmt2(eq[m.id] || 0) : '—'}</span>`;
+    return `<div class="share-row">
+      ${shForm.mode === 'equal' ? `<input type="checkbox" data-part="${m.id}" ${on ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--blue);padding:0;background:none" />` : ''}
+      <span class="nm">${escapeHtml(m.name)}</span>
+      ${right}
+    </div>`;
+  }).join('');
+  list.querySelectorAll('[data-part]').forEach(cb => {
+    cb.onchange = () => { cb.checked ? shForm.parts.add(cb.dataset.part) : shForm.parts.delete(cb.dataset.part); renderShareRows(); };
+  });
+  list.querySelectorAll('[data-cm]').forEach(inp => {
+    inp.oninput = () => { shForm.custom[inp.dataset.cm] = inp.value === '' ? undefined : parseFloat(inp.value); updateShareSum(); };
+  });
+  updateShareSum();
+}
+function updateShareSum() {
+  const el = $('#shSum');
+  const total = parseFloat($('#shAmount').value) || 0;
+  if (shForm.mode === 'equal') {
+    el.className = 'share-sum';
+    el.textContent = shForm.parts.size ? `${shForm.parts.size} 人平分` : '';
+    return;
+  }
+  const sum = round2(Object.values(shForm.custom).reduce((s, v) => s + (v || 0), 0));
+  const diff = round2(total - sum);
+  el.className = 'share-sum' + (Math.abs(diff) > 0.004 ? ' bad' : '');
+  el.textContent = Math.abs(diff) < 0.005 ? `合計 $${fmt2(sum)} ✓` : diff > 0 ? `還差 $${fmt2(diff)} 沒分` : `多分了 $${fmt2(-diff)}`;
+}
+async function saveShared() {
+  const book = books.find(b => b.id === currentBookId);
+  if (!book) return;
+  const amount = round2(parseFloat($('#shAmount').value) || 0);
+  if (amount <= 0) { toast('請輸入金額'); return; }
+  let shares = {};
+  if (shForm.mode === 'equal') {
+    const ids = book.members.map(m => m.id).filter(id => shForm.parts.has(id));
+    if (!ids.length) { toast('至少要分給一個人'); return; }
+    shares = equalShares(amount, ids);
+  } else {
+    Object.entries(shForm.custom).forEach(([k, v]) => { if (v) shares[k] = round2(v); });
+    const sum = round2(Object.values(shares).reduce((s, v) => s + v, 0));
+    if (Math.abs(sum - amount) > 0.004) { toast('每個人的金額加起來要等於總額'); return; }
+  }
+  const item = {
+    id: shForm.id || uid(), kind: 'expense', amount, payer: shForm.payer, shares, mode: shForm.mode,
+    title: $('#shTitle').value.trim(), date: $('#shDate').value || todayISO(),
+    createdAt: shForm.createdAt || Date.now(), createdBy: cloudUser.uid,
+  };
+  $('#btnSaveShared').disabled = true;
+  try {
+    await window.Cloud.saveItem(book.id, item);
+    closeDialog('dlgShared');
+    toast(shForm.id ? '已更新' : '已記錄 ✓');
+  } catch (e) { console.warn(e); toast('儲存失敗，請再試一次'); }
+  $('#btnSaveShared').disabled = false;
+}
+async function deleteShared() {
+  if (!shForm.id || !confirm('刪除這筆共同支出？')) return;
+  await window.Cloud.deleteItem(currentBookId, shForm.id);
+  closeDialog('dlgShared');
+  toast('已刪除');
+}
+
+function bindSharedEvents() {
+  $('#btnAddMember').onclick = addBookMember;
+  $('#bookNewMember').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addBookMember(); } };
+  $('#bookEmojiBtn').onclick = () => {
+    const i = BOOK_EMOJIS.indexOf(bookForm.emoji);
+    bookForm.emoji = BOOK_EMOJIS[(i + 1) % BOOK_EMOJIS.length];
+    renderBookForm();
+  };
+  $('#btnSaveBook').onclick = saveBook;
+  $('#btnDeleteBook').onclick = deleteBook;
+  $('#btnLeaveBook').onclick = leaveBook;
+  $('#btnSaveShared').onclick = saveShared;
+  $('#btnDeleteShared').onclick = deleteShared;
+  $('#shAmount').oninput = () => renderShareRows();
+  $$('#shMode button').forEach(b => {
+    b.onclick = () => {
+      shForm.mode = b.dataset.mode;
+      if (shForm.mode === 'custom' && Object.keys(shForm.custom).length === 0) {
+        const book = books.find(x => x.id === currentBookId);
+        const ids = book.members.map(m => m.id).filter(id => shForm.parts.has(id));
+        const total = parseFloat($('#shAmount').value) || 0;
+        if (total > 0 && ids.length) shForm.custom = equalShares(total, ids);
+      }
+      if (shForm.mode === 'equal' && Object.keys(shForm.custom).length) {
+        shForm.parts = new Set(Object.entries(shForm.custom).filter(([, v]) => v).map(([k]) => k));
+        if (!shForm.parts.size) { const book = books.find(x => x.id === currentBookId); shForm.parts = new Set(book.members.map(m => m.id)); }
+      }
+      renderSharedForm();
+    };
+  });
+}
