@@ -55,6 +55,7 @@ let entryType = 'expense';
 let selectedTag = null;
 let calcExpr = '';
 let entryWallet = null;
+let entryAccount = null;
 let entryDate = null;
 let calcVisible = false;
 let pickerSource = 'grid';
@@ -95,6 +96,21 @@ const WALLET_TYPES = [
   { k: 'card',    ico: '💳', name: '信用卡' },
 ];
 const wType = (w) => WALLET_TYPES.find(x => x.k === (w && w.type)) || WALLET_TYPES[0];
+// 付款方式（帳戶）：現金 / 銀行 / 電子支付 / 信用卡；跟錢包（用途）分開
+function ensureAccounts() {
+  if (!Array.isArray(state.accounts) || !state.accounts.length) state.accounts = [{ id: 'a_cash', name: '現金', type: 'cash', opening: 0 }];
+  return state.accounts;
+}
+function accountBalance(a) {
+  let b = Number(a.opening) || 0;
+  state.transactions.forEach(t => { if (t.account === a.id) b += t.type === 'income' ? t.amount : -t.amount; });
+  return Math.round(b * 100) / 100;
+}
+const LAST_ACCT_KEY = 'hb-last-account';
+function defaultAccount() {
+  const a = localStorage.getItem(LAST_ACCT_KEY);
+  return ensureAccounts().some(x => x.id === a) ? a : state.accounts[0].id;
+}
 const isTransfer = (t) => t.tag === '轉帳';
 // 收支統計不算轉帳（轉帳只是錢換地方放）
 // 共同帳本墊付的整筆從帳戶扣，但收支統計只算「我的份」
@@ -623,7 +639,7 @@ function renderHome() {
   $('#todayExpense').textContent = fmt(tExp);
 
   // 餘額（含期初；選信用卡時顯示「本期未繳」）
-  const isCard = wSel && wSel.type === 'card';
+  const isCard = false;
   const balance = wSel ? walletBalance(wSel) : state.wallets.reduce((s, w) => s + walletBalance(w), 0);
   if (isCard) $('#balanceLbl').textContent = `${wSel.name} · 未繳金額`;
   const shown = isCard ? Math.max(0, -balance) : balance;
@@ -688,7 +704,8 @@ function txItemHtml(t, opts = {}) {
   const sign = t.type === 'income' ? '+' : '-';
   const w = state.wallets.find(x => x.id === t.wallet);
   // 錢包名永遠顯示（讓使用者一眼就分得出哪個錢包）
-  const walletPart = w ? ` · <span class="tx-wallet">${escapeHtml(w.name)}</span>` : '';
+  const a = t.account && (state.accounts || []).find(x => x.id === t.account);
+  const walletPart = (w ? ` · <span class="tx-wallet">${escapeHtml(w.name)}</span>` : '') + (a ? ` <span class="tx-wallet acct">${wType(a).ico} ${escapeHtml(a.name)}</span>` : '');
   return `<div class="tx-item" data-id="${t.id}">
     <div class="tx-ico">${iconHtml(t.tag)}</div>
     <div class="tx-body">
@@ -799,7 +816,25 @@ function renderCalendar() {
 // ============================================
 // === 報表頁 render
 // ============================================
+function renderReportAccounts() {
+  const el = $('#reportAccounts');
+  if (!el) return;
+  ensureAccounts();
+  const hide = state.hideBalance;
+  el.innerHTML = state.accounts.map(a => {
+    const b = accountBalance(a), t = wType(a);
+    let val = (b < 0 ? '-$' : '$') + fmt(b), cls = b < 0 ? 'neg' : '';
+    if (a.type === 'card') { val = b < 0 ? `未繳 $${fmt(-b)}` : '已繳清'; cls = b < 0 ? 'neg' : 'muted'; }
+    if (hide) { val = '✱✱✱'; cls = 'muted'; }
+    return `<div class="acct-row" style="cursor:default">
+      <span class="acct-ico">${t.ico}</span>
+      <span class="acct-nm">${escapeHtml(a.name)}<small>${t.name}</small></span>
+      <span class="acct-val ${cls}">${val}</span>
+    </div>`;
+  }).join('');
+}
 function renderReports() {
+  renderReportAccounts();
   const [y, m] = currentMonth.split('-').map(Number);
   const lastDay = new Date(y, m, 0).getDate();
   $('#reportRange').textContent = `${y}年${m}月 (${m}/1 ~ ${m}/${lastDay})`;
@@ -898,6 +933,7 @@ function renderProfile() {
   renderAccountCard();
   refreshBackupStatus();
   renderWalletEditor('#walletEdit');
+  renderAccountEditor('#acctEdit');
   renderTagEditor();
   $('#budgetSummary').textContent = state.monthlyBudget > 0
     ? `每月 $${fmt(state.monthlyBudget)}`
@@ -919,20 +955,30 @@ function renderProfile() {
 // 錢包編輯：「我的」頁和首頁 ✎ 對話框共用；離開欄位才存
 function renderWalletEditor(sel = walletEditTarget) {
   walletEditTarget = sel;
+  renderListEditor(sel, 'wallet');
+}
+function renderAccountEditor(sel) { renderListEditor(sel, 'account'); }
+// 錢包（用途）與付款方式（帳戶）共用的編輯清單
+function renderListEditor(sel, kind) {
+  const isAcct = kind === 'account';
+  if (isAcct) ensureAccounts();
+  const list = isAcct ? state.accounts : state.wallets;
+  const field = isAcct ? 'account' : 'wallet';
+  const again = () => { renderListEditor(sel, kind); if (currentView === 'home') renderHome(); if (currentView === 'reports') renderReports(); };
   const we = $(sel);
   if (!we) return;
   we.innerHTML = '';
-  state.wallets.forEach((w, idx) => {
+  list.forEach((w, idx) => {
     const row = document.createElement('div');
     row.className = 'wallet-edit-row acct';
-    const canDelete = state.wallets.length > 1;
-    const card = w.type === 'card';
+    const canDelete = list.length > 1;
+    const card = isAcct && w.type === 'card';
     const op = Number(w.opening) || 0;
     row.innerHTML = `
       <div class="acct-line">
-        <select class="acct-type">${WALLET_TYPES.map(t => `<option value="${t.k}" ${wType(w).k === t.k ? 'selected' : ''}>${t.ico} ${t.name}</option>`).join('')}</select>
+        ${isAcct ? `<select class="acct-type">${WALLET_TYPES.filter(t => t.k !== 'general').map(t => `<option value="${t.k}" ${wType(w).k === t.k ? 'selected' : ''}>${t.ico} ${t.name}</option>`).join('')}</select>` : `<span class="acct-ico" style="width:30px;height:30px">👛</span>`}
         <input class="acct-name" type="text" value="${escapeHtml(w.name)}" maxlength="16" />
-        <button class="pin-btn${pinnedWallets().some(x => x.id === w.id) ? ' on' : ''}" title="首頁顯示">★</button>
+        ${isAcct ? '' : `<button class="pin-btn${pinnedWallets().some(x => x.id === w.id) ? ' on' : ''}" title="首頁顯示">★</button>`}
         <button class="del-btn" ${canDelete ? '' : 'disabled style="opacity:0.3"'}>×</button>
       </div>
       <div class="acct-line sub">
@@ -941,80 +987,75 @@ function renderWalletEditor(sel = walletEditTarget) {
       </div>
     `;
     const inp = row.querySelector('.acct-name');
-    const sel = row.querySelector('.acct-type');
+    const tsel = row.querySelector('.acct-type');
     const opIn = row.querySelector('.acct-open');
     const del = row.querySelector('.del-btn');
-    row.querySelector('.pin-btn').onclick = () => {
+    const pin = row.querySelector('.pin-btn');
+    if (pin) pin.onclick = () => {
       let pins = pinnedWallets().map(x => x.id);
       if (pins.includes(w.id)) pins = pins.filter(id => id !== w.id);
       else if (pins.length >= 3) { toast('首頁最多放 3 個，先取消一個 ★'); return; }
       else pins.push(w.id);
       state.pinnedWallets = pins.length ? pins : [w.id];
-      saveData();
-      renderWalletEditor();
-      if (currentView === 'home') renderHome();
+      saveData(); again();
     };
-    inp.onchange = () => {
-      state.wallets[idx].name = inp.value.trim() || `錢包 ${idx+1}`;
-      saveData();
-      if (currentView === 'home') renderHome();
-    };
-    sel.onchange = () => {
-      const wasCard = state.wallets[idx].type === 'card';
-      state.wallets[idx].type = sel.value;
+    inp.onchange = () => { list[idx].name = inp.value.trim() || `${isAcct ? '帳戶' : '錢包'} ${idx + 1}`; saveData(); again(); };
+    if (tsel) tsel.onchange = () => {
+      const wasCard = list[idx].type === 'card';
+      list[idx].type = tsel.value;
       // 切換成 / 不再是信用卡：期初金額正負號跟著換（未繳 $500 = 期初 −500）
-      if (wasCard !== (sel.value === 'card') && state.wallets[idx].opening) state.wallets[idx].opening = -state.wallets[idx].opening;
-      saveData();
-      renderWalletEditor();
-      if (currentView === 'home') renderHome();
+      if (wasCard !== (tsel.value === 'card') && list[idx].opening) list[idx].opening = -list[idx].opening;
+      saveData(); again();
     };
     opIn.onchange = () => {
       const v = parseFloat(opIn.value) || 0;
-      state.wallets[idx].opening = state.wallets[idx].type === 'card' ? -Math.abs(v) : v;
-      saveData();
-      if (currentView === 'home') renderHome();
+      list[idx].opening = card ? -Math.abs(v) : v;
+      saveData(); again();
     };
     if (canDelete) {
       del.onclick = () => {
-        const used = state.transactions.filter(t => t.wallet === w.id).length;
-        const msg = used > 0 ? `刪除「${w.name}」？此錢包還有 ${used} 筆紀錄會一起刪除！` : `刪除「${w.name}」？`;
-        if (!confirm(msg)) return;
-        state.transactions = state.transactions.filter(t => t.wallet !== w.id);
-        state.wallets.splice(idx, 1);
-        saveData();
-        if (currentWallet === w.id) currentWallet = 'all';
-        renderWalletEditor();
-        renderHome();
+        const used = state.transactions.filter(t => t[field] === w.id).length;
+        if (isAcct) {
+          if (!confirm(used ? `刪除付款方式「${w.name}」？那 ${used} 筆記錄會保留，只是變成沒有付款方式。` : `刪除「${w.name}」？`)) return;
+          state.transactions.forEach(t => { if (t.account === w.id) delete t.account; });
+        } else {
+          if (!confirm(used > 0 ? `刪除「${w.name}」？此錢包還有 ${used} 筆紀錄會一起刪除！` : `刪除「${w.name}」？`)) return;
+          state.transactions = state.transactions.filter(t => t.wallet !== w.id);
+          if (currentWallet === w.id) currentWallet = 'all';
+        }
+        list.splice(idx, 1);
+        saveData(); again();
       };
     }
     we.appendChild(row);
   });
-  // 新增列
   const addRow = document.createElement('div');
   addRow.className = 'wallet-edit-row';
   addRow.innerHTML = `
     <span style="font-size:18px;width:32px;text-align:center;color:var(--blue);font-weight:700">＋</span>
-    <input type="text" placeholder="新增帳戶（例如：台新、iPASS MONEY）" maxlength="16" />
+    <input type="text" placeholder="${isAcct ? '新增付款方式（例如：國泰信用卡、LINE Pay）' : '新增錢包（例如：旅遊基金）'}" maxlength="16" />
     <button class="del-btn add">＋</button>
   `;
-  const inp = addRow.querySelector('input');
+  const ainp = addRow.querySelector('input');
   const btn = addRow.querySelector('.del-btn');
   btn.onclick = () => {
-    const v = inp.value.trim();
+    const v = ainp.value.trim();
     if (!v) return;
-    if (state.wallets.length >= 20) { toast('最多 20 個帳戶'); return; }
-    // 依名稱猜類型，猜錯可以自己改
-    const guess = /卡|card|visa|master|jcb/i.test(v) ? 'card'
-      : /pay|錢包|街口|悠遊|ipass|一卡通|全支付|money/i.test(v) ? 'epay'
-      : /銀行|郵局|台新|國泰|中信|玉山|富邦|永豐|兆豐|第一|華南|合庫|土銀|台銀|彰銀|聯邦|元大|將來|樂天|line bank|richart|dawho/i.test(v) ? 'bank'
-      : /現金/.test(v) ? 'cash' : 'general';
-    state.wallets.push({ id: 'w' + uid(), name: v, type: guess, opening: 0 });
+    if (list.length >= 20) { toast('最多 20 個'); return; }
+    if (isAcct) {
+      // 依名稱猜類型，猜錯可以自己改
+      const guess = /卡|card|visa|master|jcb/i.test(v) ? 'card'
+        : /pay|街口|悠遊|ipass|一卡通|全支付|money|錢包/i.test(v) ? 'epay'
+        : /現金/.test(v) ? 'cash' : 'bank';
+      list.push({ id: 'a' + uid(), name: v, type: guess, opening: 0 });
+    } else {
+      list.push({ id: 'w' + uid(), name: v });
+    }
     saveData();
-    inp.value = '';
-    renderWalletEditor();
-    if (currentView === 'home') renderHome();
+    ainp.value = '';
+    again();
   };
-  inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); btn.click(); } };
+  ainp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); btn.click(); } };
   we.appendChild(addRow);
 }
 
@@ -1080,6 +1121,7 @@ function openEntryDialog(tx = null, type = 'expense') {
   entryType = tx ? tx.type : type;
   selectedTag = tx ? tx.tag : (state.tags[0] || '其他');
   entryWallet = tx ? tx.wallet : (state.wallets.some(w => w.id === currentWallet) ? currentWallet : (state.wallets[0]?.id || 'w1'));
+  entryAccount = tx ? (tx.account || '') : defaultAccount();
   entryDate = tx ? tx.date : todayISO();
   calcExpr = tx ? String(tx.amount) : '';
   calcVisible = false;
@@ -1122,11 +1164,26 @@ function renderTagGrid() {
 function renderEntryWalletChips() {
   const wrap = $('#entryWalletChips');
   wrap.innerHTML = '';
-  $('#entryWalletLabel').textContent = entryType === 'income' ? '存入' : '付款方式';
+  ensureAccounts();
+  $('#entryAcctLabel').textContent = entryType === 'income' ? '存入哪裡' : '付款方式';
+  const aw = $('#entryAcctChips');
+  aw.innerHTML = '';
+  state.accounts.forEach(a => {
+    const c = document.createElement('button');
+    c.className = 'wallet-chip' + (entryAccount === a.id ? ' active' : '');
+    c.textContent = `${wType(a).ico} ${a.name}`;
+    c.onclick = () => { entryAccount = a.id; renderEntryWalletChips(); };
+    aw.appendChild(c);
+  });
+  const add = document.createElement('button');
+  add.className = 'wallet-chip';
+  add.textContent = '＋';
+  add.onclick = () => { renderAccountEditor('#acctEditDlg'); openDialog('dlgAccounts'); };
+  aw.appendChild(add);
   state.wallets.forEach(w => {
     const c = document.createElement('button');
     c.className = 'wallet-chip' + (entryWallet === w.id ? ' active' : '');
-    c.textContent = `${wType(w).ico} ${w.name}`;
+    c.textContent = w.name;
     c.onclick = () => { entryWallet = w.id; renderEntryWalletChips(); };
     wrap.appendChild(c);
   });
@@ -1172,6 +1229,7 @@ function saveEntry() {
   const data = {
     id: editingId || uid(),
     wallet: entryWallet,
+    ...(entryAccount ? { account: entryAccount } : {}),
     type: entryType,
     amount,
     tag: selectedTag || '其他',
@@ -1184,6 +1242,7 @@ function saveEntry() {
   } else {
     state.transactions.push(data);
   }
+  if (entryAccount) localStorage.setItem(LAST_ACCT_KEY, entryAccount);
   saveData();
   closeDialog('dlgEntry');
   toast(editingId ? '已更新' : '已記錄 ✓');
@@ -1332,17 +1391,17 @@ function clearBudget() {
 }
 
 // === 轉帳 ===
+let trKind = 'account';
+function fillTransferOptions() {
+  const list = trKind === 'account' ? ensureAccounts() : state.wallets;
+  const opt = (x) => `<option value="${x.id}">${trKind === 'account' ? wType(x).ico + ' ' : ''}${escapeHtml(x.name)}</option>`;
+  $('#trFrom').innerHTML = list.map(opt).join('');
+  $('#trTo').innerHTML = list.map(opt).join('');
+  if (list[1]) $('#trTo').value = list[1].id;
+  $$('#trKind button').forEach(b => b.classList.toggle('active', b.dataset.k === trKind));
+}
 function openTransferDialog() {
-  if (state.wallets.length < 2) { toast('至少要有 2 個錢包才能轉帳'); return; }
-  const from = $('#trFrom');
-  const to = $('#trTo');
-  from.innerHTML = '';
-  to.innerHTML = '';
-  state.wallets.forEach(w => {
-    from.innerHTML += `<option value="${w.id}">${escapeHtml(w.name)}</option>`;
-    to.innerHTML += `<option value="${w.id}">${escapeHtml(w.name)}</option>`;
-  });
-  to.value = state.wallets[1].id;
+  fillTransferOptions();
   $('#trAmount').value = '';
   $('#trDate').value = todayISO();
   openDialog('dlgTransfer');
@@ -1359,16 +1418,14 @@ function saveTransfer() {
     state.tags.push('轉帳');
   }
   state.tagEmojis['轉帳'] = '⇄';   // iconHtml 對 '轉帳' 有特例處理，會渲染文字符號
-  const fromName = state.wallets.find(w => w.id === fromId).name;
-  const toName = state.wallets.find(w => w.id === toId).name;
-  state.transactions.push({
-    id: uid(), wallet: fromId, type: 'expense', amount: amt,
-    tag: '轉帳', note: `轉到 ${toName}`, date,
-  });
-  state.transactions.push({
-    id: uid(), wallet: toId, type: 'income', amount: amt,
-    tag: '轉帳', note: `從 ${fromName}`, date,
-  });
+  const list = trKind === 'account' ? state.accounts : state.wallets;
+  const fromName = list.find(w => w.id === fromId).name;
+  const toName = list.find(w => w.id === toId).name;
+  // 付款方式之間（繳卡費、儲值）不算進任何錢包；錢包之間不動付款方式
+  const f = trKind === 'account' ? { wallet: '', account: fromId } : { wallet: fromId };
+  const t = trKind === 'account' ? { wallet: '', account: toId } : { wallet: toId };
+  state.transactions.push({ id: uid(), ...f, type: 'expense', amount: amt, tag: '轉帳', note: `轉到 ${toName}`, date });
+  state.transactions.push({ id: uid(), ...t, type: 'income', amount: amt, tag: '轉帳', note: `從 ${fromName}`, date });
   saveData();
   closeDialog('dlgTransfer');
   toast('轉帳完成');
@@ -1594,6 +1651,9 @@ function bindEvents() {
 
   // 轉帳
   $('#btnSaveTransfer').onclick = saveTransfer;
+  $('#btnAcctDone').onclick = () => { closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); };
+  $$('#trKind button').forEach(b => { b.onclick = () => { trKind = b.dataset.k; fillTransferOptions(); }; });
+  $('#btnReportAccounts').onclick = () => { renderAccountEditor('#acctEditDlg'); openDialog('dlgAccounts'); };
 
   // Dialog 關閉
   $$('[data-close]').forEach(el => {
@@ -2238,14 +2298,14 @@ const LINK_WALLET_KEY = 'hb-link-wallet';
 function linkedTx(itemId) { return state.transactions.find(t => t.id === 'bk_' + itemId); }
 function defaultLinkWallet() {
   const w = localStorage.getItem(LINK_WALLET_KEY);
-  return w === 'none' ? '' : (state.wallets.some(x => x.id === w) ? w : (state.wallets[0] || {}).id || '');
+  return w === 'none' ? '' : (ensureAccounts().some(x => x.id === w) ? w : state.accounts[0].id);
 }
 function renderLinkWallet(wrapSel, pickSel, show, cur, onPick) {
   $(wrapSel).hidden = !show;
   if (!show) return;
   const w = $(pickSel);
   w.innerHTML = '';
-  [{ id: '', name: '不記到個人帳' }, ...state.wallets.map(x => ({ id: x.id, name: `${wType(x).ico} ${x.name}` }))].forEach(o => {
+  [{ id: '', name: '不記到個人帳' }, ...ensureAccounts().map(x => ({ id: x.id, name: `${wType(x).ico} ${x.name}` }))].forEach(o => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = o.name;
@@ -2259,7 +2319,8 @@ function syncLinkedTx(book, item, walletId, share, tag, title) {
   const i = state.transactions.findIndex(t => t.id === id);
   localStorage.setItem(LINK_WALLET_KEY, walletId || 'none');
   if (!walletId) { if (i >= 0) { state.transactions.splice(i, 1); saveData(); } return; }
-  const tx = { id, wallet: walletId, type: 'expense', amount: item.amount, tag, note: `${book.name}・${title}`.slice(0, 50), date: item.date,
+  const wal = (state.wallets.find(w => w.id === currentWallet) || state.wallets[0] || {}).id || '';
+  const tx = { id, wallet: wal, account: walletId, type: 'expense', amount: item.amount, tag, note: `${book.name}・${title}`.slice(0, 50), date: item.date,
     link: { book: book.id, item: item.id, share: round2(share) } };
   if (i >= 0) state.transactions[i] = tx; else state.transactions.push(tx);
   saveData();
@@ -2273,7 +2334,7 @@ function openDepositForm(item = null) {
   const book = books.find(b => b.id === currentBookId);
   if (!book) return;
   depForm = { id: item ? item.id : null, createdAt: item ? item.createdAt : null, from: item ? item.from : (myMemberId(book) || book.members[0].id),
-    wallet: item ? ((linkedTx(item.id) || {}).wallet || '') : defaultLinkWallet() };
+    wallet: item ? ((linkedTx(item.id) || {}).account || '') : defaultLinkWallet() };
   $('#depTitle').textContent = item ? '編輯公基金繳款' : '繳公基金';
   $('#btnDeleteDep').hidden = !item;
   $('#depAmount').value = item ? item.amount : '';
@@ -2495,7 +2556,7 @@ function openSharedForm(item = null) {
     parts: new Set(item ? Object.keys(item.shares || {}) : book.members.map(m => m.id)),
     custom: item && item.mode === 'custom' ? { ...item.shares } : {},
     cat: item ? (item.cat || '') : '',
-    wallet: item ? ((linkedTx(item.id) || {}).wallet || '') : defaultLinkWallet(),
+    wallet: item ? ((linkedTx(item.id) || {}).account || '') : defaultLinkWallet(),
   };
   $('#sharedFormTitle').textContent = item ? '編輯共同支出' : '記一筆共同支出';
   $('#btnDeleteShared').hidden = !item;
@@ -2748,11 +2809,10 @@ function renderAccountsCard() {
       <span class="acct-nm">${escapeHtml(nm)}<small>${sub}</small></span>
       <span class="acct-val ${hide ? 'muted' : cls}">${hide ? '✱✱✱' : val}</span>
     </div>`;
-  el.innerHTML = row('all', '🗂️', '全部', `${state.wallets.length} 個帳戶`, (total < 0 ? '-$' : '$') + fmt(total), total < 0 ? 'neg' : '')
+  el.innerHTML = row('all', '🗂️', '全部', `${state.wallets.length} 個錢包`, (total < 0 ? '-$' : '$') + fmt(total), total < 0 ? 'neg' : '')
     + state.wallets.map(w => {
-      const b = walletBalance(w), t = wType(w);
-      if (w.type === 'card') return row(w.id, t.ico, w.name, t.name, b < 0 ? `未繳 $${fmt(-b)}` : '已繳清', b < 0 ? 'neg' : 'muted');
-      return row(w.id, t.ico, w.name, t.name, (b < 0 ? '-$' : '$') + fmt(b), b < 0 ? 'neg' : '');
+      const b = walletBalance(w);
+      return row(w.id, '👛', w.name, pinnedWallets().some(x => x.id === w.id) ? '★ 首頁' : '錢包', (b < 0 ? '-$' : '$') + fmt(b), b < 0 ? 'neg' : '');
     }).join('');
   el.querySelectorAll('.acct-row').forEach(r => {
     r.onclick = () => { currentWallet = r.dataset.w; closeDialog('dlgPickWallet'); renderHome(); };
