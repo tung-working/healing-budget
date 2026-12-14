@@ -297,6 +297,14 @@ function renderHomeLoans() {
   const lent = active.filter(l => l.direction === 'lend').reduce((s, l) => s + loanRemaining(l), 0);
   const borrowed = active.filter(l => l.direction === 'borrow').reduce((s, l) => s + loanRemaining(l), 0);
   const list = active.slice().sort((a, b) => loanRemaining(b) - loanRemaining(a)).slice(0, 3);
+  // 可以開合：收起時標題列只顯示兩個總數
+  const open = localStorage.getItem('hb-loans-open') === '1';
+  el.hidden = !open;
+  $('#loanCaret').classList.toggle('open', open);
+  $('#loanHead').classList.toggle('closed', !open);
+  const pend = active.some(l => (l.repayments || []).some(r => r.status === 'pending'));
+  $('#loanHeadSum').innerHTML = open ? '' : `<small>別人欠</small><b class="inc">$${fmt(lent)}</b>　<small>我欠</small><b class="exp">$${fmt(borrowed)}</b>${pend ? ' <em class="wait">待確認</em>' : ''}`;
+  $('#loanHead').onclick = (e) => { if (e.target.closest('#btnHomeLoansAll')) return; localStorage.setItem('hb-loans-open', open ? '0' : '1'); renderHomeLoans(); };
   el.innerHTML = `
     <div class="loan-mini-sum">
       <div><small>別人欠我</small><b class="inc">$${fmt(lent)}</b></div>

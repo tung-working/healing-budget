@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=18" />
+<link rel="stylesheet" href="styles.css?v=19" />
 </head>
 <body>
 
@@ -75,8 +75,9 @@
       </div>
 
       <div class="card">
-        <div class="card-head">
-          <div class="card-title">借貸</div>
+        <div class="card-head loan-head" id="loanHead">
+          <div class="card-title">借貸 <span class="loan-caret" id="loanCaret">▾</span></div>
+          <span class="loan-head-sum" id="loanHeadSum"></span>
           <span class="card-link" id="btnHomeLoansAll">全部 ›</span>
         </div>
         <div id="homeLoans"></div>
@@ -751,8 +752,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=18"></script>
-<script type="module" src="cloud.js?v=18"></script>
+<script src="app.js?v=19"></script>
+<script type="module" src="cloud.js?v=19"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
