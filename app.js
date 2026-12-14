@@ -842,6 +842,9 @@ function renderAccountsView() {
   const have = round2(bals.filter(x => x.a.type !== 'card').reduce((s, x) => s + x.b, 0));
   const owe = round2(bals.filter(x => x.a.type === 'card' && x.b < 0).reduce((s, x) => s - x.b, 0));
   const money = (v) => hide ? '✱✱✱' : (v < 0 ? '-$' : '$') + fmt(v);
+  $('#btnAcctEye').innerHTML = hide
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.6M6.6 7.6C4.4 9.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   $('#acctHero').innerHTML = `
     <div><small>現有的錢</small><b>${money(have)}</b></div>
     <div><small>信用卡未繳</small><b class="${owe ? 'exp' : ''}">${money(owe)}</b></div>`;
@@ -1582,6 +1585,9 @@ function bindEvents() {
   $('#btnGoProfile').onclick = () => switchView('profile');
   $('#btnEditAccounts').onclick = () => { closeDialog('dlgPickWallet'); renderWalletEditor('#walletEditDlg'); openDialog('dlgWallets'); };
   $('#btnProfileBack').onclick = () => switchView(prevView || 'home');
+  const toggleHide = () => { state.hideBalance = !state.hideBalance; saveData(); renderAccountsView(); };
+  $('#btnAcctEye').onclick = toggleHide;
+  $('#acctHero').onclick = toggleHide;
   $('#btnToggleEye').onclick = () => {
     state.hideBalance = !state.hideBalance;
     saveData();
