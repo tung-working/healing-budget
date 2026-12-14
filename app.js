@@ -27,9 +27,9 @@ const DEFAULT_TAG_EMOJI = {
 
 const DEFAULT_DATA = {
   wallets: [
-    { id: 'w1', name: '錢包一' },
-    { id: 'w2', name: '錢包二' },
-    { id: 'w3', name: '錢包三' },
+    { id: 'w1', name: '日常生活' },
+    { id: 'w2', name: '儲蓄基金' },
+    { id: 'w3', name: '自由支配' },
   ],
   tags: ['餐飲', '交通', '購物', '咖啡', '日用品', '娛樂', '醫療', '其他'],
   tagEmojis: {
@@ -60,6 +60,7 @@ let pickerSource = 'grid';
 let pickerCatIdx = 0;
 let pickedEmoji = '📌';
 let prevView = 'home';
+let walletEditTarget = '#walletEdit';
 const MODE_KEY = 'hb-mode';          // 'local' | 'cloud'
 let cloudUser = null;                // { uid, email, name }
 let books = [];                      // 共同帳本（雲端）
@@ -422,7 +423,7 @@ function renderHome() {
   const WD = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
   $('#heroDate').textContent = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}  ${WD[now.getDay()]}`;
   const wSel = state.wallets.find(x => x.id === currentWallet);
-  $('#balanceLbl').textContent = wSel ? `${wSel.name} 餘額` : '目前餘額';
+  $('#balanceLbl').textContent = wSel ? `${wSel.name} · 可用餘額` : '全部 · 可用餘額';
 
   // 今日
   const today = txInDay(todayISO());
@@ -519,6 +520,12 @@ function renderHomeWalletChips() {
     btn.onclick = () => { currentWallet = w.id; renderHome(); };
     wrap.appendChild(btn);
   });
+  const ed = document.createElement('button');
+  ed.className = 'wallet-chip edit';
+  ed.setAttribute('aria-label', '編輯錢包');
+  ed.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';
+  ed.onclick = () => { renderWalletEditor('#walletEditDlg'); openDialog('dlgWallets'); };
+  wrap.appendChild(ed);
 }
 
 // ============================================
@@ -692,7 +699,7 @@ function renderBarChart() {
 function renderProfile() {
   renderAccountCard();
   refreshBackupStatus();
-  renderWalletEditor();
+  renderWalletEditor('#walletEdit');
   renderTagEditor();
   $('#budgetSummary').textContent = state.monthlyBudget > 0
     ? `每月 $${fmt(state.monthlyBudget)}`
@@ -711,8 +718,11 @@ function renderProfile() {
   }
 }
 
-function renderWalletEditor() {
-  const we = $('#walletEdit');
+// 錢包編輯：「我的」頁和首頁 ✎ 對話框共用；離開欄位才存
+function renderWalletEditor(sel = walletEditTarget) {
+  walletEditTarget = sel;
+  const we = $(sel);
+  if (!we) return;
   we.innerHTML = '';
   state.wallets.forEach((w, idx) => {
     const row = document.createElement('div');
@@ -728,6 +738,7 @@ function renderWalletEditor() {
     inp.onchange = () => {
       state.wallets[idx].name = inp.value.trim() || `錢包 ${idx+1}`;
       saveData();
+      if (currentView === 'home') renderHome();
     };
     if (canDelete) {
       del.onclick = () => {
@@ -737,6 +748,7 @@ function renderWalletEditor() {
         state.transactions = state.transactions.filter(t => t.wallet !== w.id);
         state.wallets.splice(idx, 1);
         saveData();
+        if (currentWallet === w.id) currentWallet = 'all';
         renderWalletEditor();
         renderHome();
       };
@@ -761,6 +773,7 @@ function renderWalletEditor() {
     saveData();
     inp.value = '';
     renderWalletEditor();
+    if (currentView === 'home') renderHome();
   };
   inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); btn.click(); } };
   we.appendChild(addRow);
@@ -1348,6 +1361,14 @@ function bindEvents() {
 
 // === 啟動前的小遷移：修正舊的轉帳 emoji（其實 iconHtml 已經特例處理，這只是讓 state 乾淨） ===
 (function migrate() {
+  // 舊預設錢包名（沒改過的）換成新名字
+  const OLD = { w1: '錢包一', w2: '錢包二', w3: '錢包三' }, NEW = { w1: '日常生活', w2: '儲蓄基金', w3: '自由支配' };
+  window.__migrateWalletNames = (st) => {
+    let changed = false;
+    (st.wallets || []).forEach(w => { if (OLD[w.id] && w.name === OLD[w.id]) { w.name = NEW[w.id]; changed = true; } });
+    return changed;
+  };
+  if (window.__migrateWalletNames(state)) saveData();
   if (state.tagEmojis && ['💱', '🔄', '↔️'].includes(state.tagEmojis['轉帳'])) {
     state.tagEmojis['轉帳'] = '⇄';
     saveData();
@@ -1428,6 +1449,7 @@ function bindAuthEvents() {
     localStorage.setItem(MODE_KEY, 'local');
     hideAuth();
     state = loadData();
+    if (window.__migrateWalletNames(state)) saveData();
     switchView('home');
   };
 }
@@ -1479,7 +1501,7 @@ window.App = {
       handlePendingJoin();
     } else {
       books = []; bookItems = {}; currentBookId = null;
-      if (localStorage.getItem(MODE_KEY) === 'local') { rerender(); return; }
+      if (localStorage.getItem(MODE_KEY) === 'local') { state = loadData(); window.__migrateWalletNames(state); rerender(); return; }
       state = loadData();
       localStorage.removeItem(MODE_KEY);
       switchView('home');
@@ -1500,7 +1522,8 @@ window.App = {
       saveData();
     } else {
       state = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...(settings || {}), transactions: tx };
-      try { localStorage.setItem('hb-cloud-' + cloudUser.uid, JSON.stringify(state)); } catch {}
+      if (window.__migrateWalletNames(state)) saveData();
+      else try { localStorage.setItem('hb-cloud-' + cloudUser.uid, JSON.stringify(state)); } catch {}
     }
     rerender();
   },
@@ -1959,12 +1982,14 @@ function openSharedForm(item = null) {
   openDialog('dlgShared');
   if (!item) setTimeout(() => $('#shAmount').focus(), 80);
 }
+// 平分：整數金額就分到「元」（500÷3 = 167/167/166），有小數才分到「角分」
 function equalShares(total, ids) {
-  const cents = Math.round(total * 100);
+  const unit = Number.isInteger(total) ? 1 : 100;
+  const units = Math.round(total * unit);
   const n = ids.length;
-  const base = Math.floor(cents / n), rem = cents - base * n;
+  const base = Math.floor(units / n), rem = units - base * n;
   const out = {};
-  ids.forEach((id, i) => { out[id] = (base + (i < rem ? 1 : 0)) / 100; });
+  ids.forEach((id, i) => { out[id] = (base + (i < rem ? 1 : 0)) / unit; });
   return out;
 }
 function renderSharedForm() {
