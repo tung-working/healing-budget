@@ -1694,7 +1694,11 @@ function bindEvents() {
 
   // 轉帳
   $('#btnSaveTransfer').onclick = saveTransfer;
-  $('#btnAcctDone').onclick = () => { closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); if (currentView === 'accounts') renderAccountsView(); };
+  $('#btnAcctDone').onclick = () => {
+    // 打了名字但忘了按 ＋：按完成時幫忙加進去
+    const last = $('#acctEditDlg .wallet-edit-row:last-child');
+    if (last && last.querySelector('input').value.trim()) last.querySelector('.del-btn').click();
+    closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); if (currentView === 'accounts') renderAccountsView(); };
   $$('#trKind button').forEach(b => { b.onclick = () => { trKind = b.dataset.k; fillTransferOptions(); }; });
   $('#btnAcctManage').onclick = () => { renderAccountEditor('#acctEditDlg'); openDialog('dlgAccounts'); };
   $('#btnAcctTransfer').onclick = () => { trKind = 'account'; openTransferDialog(); };
