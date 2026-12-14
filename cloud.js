@@ -141,21 +141,21 @@ async function pushState(s) {
 }
 
 // ── 共同帳本
-async function createBook({ name, emoji, members, myMemberId, cats, importUids, importMe }) {
+async function createBook({ name, emoji, members, myMemberId, cats, fund, importUids, importMe }) {
   const ref = doc(collection(db, 'books'));
   // 從舊帳本帶入成員：那些人直接是成員（不用再點連結），「我是誰」也沿用舊帳本的對應
   const me = { ...(importMe || {}) };
   if (myMemberId) me[uid] = myMemberId; else delete me[uid];
   await setDoc(ref, {
-    name, emoji, members, cats: cats || [],
+    name, emoji, members, cats: cats || [], fund: !!fund,
     memberUids: [uid, ...(importUids || []).filter(u => u !== uid)], ownerUid: uid,
     me,
     createdAt: Date.now(),
   });
   return ref.id;
 }
-async function updateBook(id, { name, emoji, members, myMemberId, cats }) {
-  const patch = { name, emoji, members, cats: cats || [] };
+async function updateBook(id, { name, emoji, members, myMemberId, cats, fund }) {
+  const patch = { name, emoji, members, cats: cats || [], fund: !!fund };
   patch['me.' + uid] = myMemberId || deleteField();
   await updateDoc(doc(db, 'books', id), patch);
 }

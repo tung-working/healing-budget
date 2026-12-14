@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=11" />
+<link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
 
@@ -453,7 +453,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
       <div class="title" id="repayTitle">新增還款</div>
-      <span style="width:32px"></span>
+      <button class="dialog-close" id="btnDeleteRepay" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/></svg></button>
     </div>
     <div class="dialog-body">
       <p class="dialog-hint" id="repayHint"></p>
@@ -571,6 +571,8 @@
       </div>
       <div class="form-label" id="bookMeLabel">我是誰</div>
       <div class="chip-pick" id="bookMePick"></div>
+      <div class="form-label">錢怎麼出</div>
+      <div class="chip-pick" id="bookFund"></div>
       <div class="form-label">分類</div>
       <div class="chip-pick" id="bookCats"></div>
       <div class="form-row">
@@ -623,6 +625,36 @@
   </div>
 </div>
 
+<!-- ============== Dialog: 繳公基金 ============== -->
+<div class="dialog-bg" id="dlgDeposit">
+  <div class="dialog">
+    <div class="dialog-head">
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="title" id="depTitle">繳公基金</div>
+      <button class="dialog-close" id="btnDeleteDep" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <div class="amount-card">
+        <div>
+          <div class="lbl">金額</div>
+          <input class="amount-input" id="depAmount" type="number" inputmode="decimal" placeholder="0" min="0" />
+        </div>
+      </div>
+      <div class="form-label">誰繳的</div>
+      <div class="chip-pick" id="depWho"></div>
+      <div class="form-row">
+        <div class="lead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+        <input id="depDate" type="date" />
+      </div>
+      <div class="form-row">
+        <div class="lead">✎</div>
+        <input id="depNote" type="text" placeholder="備註（例如：12月份）" maxlength="20" />
+      </div>
+      <button class="btn-primary" id="btnSaveDep">儲存</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============== 登入畫面 ============== -->
 <div class="auth-screen" id="authScreen">
   <div class="auth-inner">
@@ -652,8 +684,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=11"></script>
-<script type="module" src="cloud.js?v=11"></script>
+<script src="app.js?v=12"></script>
+<script type="module" src="cloud.js?v=12"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

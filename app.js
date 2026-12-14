@@ -308,7 +308,7 @@ function renderLoanDetail() {
       ${escapeHtml(l.counterparty)}
       <span class="dir ${dirCls}" style="font-size:12px;font-weight:600;padding:1px 6px;border-radius:999px;background:${l.direction === 'lend' ? 'var(--green-soft)' : 'var(--pink-bg)'};color:${l.direction === 'lend' ? 'var(--green-deep)' : 'var(--pink-deep)'}">${dirLbl}</span>
     </div>
-    <div class="meta">${l.date}${l.note ? ' · ' + escapeHtml(l.note) : ''}</div>
+    <div class="meta" id="loanMetaEdit" style="cursor:pointer">${l.date}${l.note ? ' · ' + escapeHtml(l.note) : ''} <span style="color:var(--blue)">✎ 修改</span></div>
     <div class="loan-card-progress" style="margin:10px 0 4px"><div class="fill ${dirCls}" style="width:${pct}%"></div></div>
     <div class="progress-row">
       <span class="total">已還 $${fmt(paid)} / $${fmt(total)} (${pct}%)</span>
@@ -328,34 +328,37 @@ function renderLoanDetail() {
       </div>
     `).join('');
     list.querySelectorAll('.repayment-item').forEach(el => {
-      el.onclick = () => {
-        if (!confirm('刪除這筆還款？')) return;
-        const rid = el.dataset.rid;
-        const idx = (l.repayments || []).findIndex(r => r.id === rid);
-        if (idx >= 0) {
-          l.repayments.splice(idx, 1);
-          saveData();
-          renderLoanDetail();
-          renderLoansDialog();
-          toast('已刪除');
-        }
-      };
+      el.onclick = () => openAddRepayment((l.repayments || []).find(r => r.id === el.dataset.rid));
     });
   }
+  $('#loanMetaEdit').onclick = () => openLoanForm(l);
   // 結清/取消結清按鈕
   $('#btnCloseLoan').textContent = l.closed ? '取消結清' : '標記已結清';
   $('#btnAddRepayment').style.display = closed ? 'none' : 'block';
 }
-function openAddRepayment() {
+let editingRepayId = null;
+function openAddRepayment(rep = null) {
   const l = state.loans.find(x => x.id === viewingLoanId);
   if (!l) return;
+  editingRepayId = rep && rep.id ? rep.id : null;
   const remain = loanRemaining(l);
-  $('#repayTitle').textContent = `為「${l.counterparty}」加一筆還款`;
-  $('#repayHint').textContent = `目前還剩 $${fmt(remain)} 未還。可以填部分還款金額。`;
-  $('#rpAmount').value = '';
-  $('#rpDate').value = todayISO();
-  $('#rpNote').value = '';
+  $('#repayTitle').textContent = editingRepayId ? '編輯還款' : `為「${l.counterparty}」加一筆還款`;
+  $('#repayHint').textContent = editingRepayId ? '' : `目前還剩 $${fmt(remain)} 未還。可以填部分還款金額。`;
+  $('#rpAmount').value = editingRepayId ? rep.amount : '';
+  $('#rpDate').value = editingRepayId ? rep.date : todayISO();
+  $('#rpNote').value = editingRepayId ? (rep.note || '') : '';
+  $('#btnDeleteRepay').hidden = !editingRepayId;
   openDialog('dlgRepayment');
+}
+function deleteRepayment() {
+  const l = state.loans.find(x => x.id === viewingLoanId);
+  if (!l || !editingRepayId || !confirm('刪除這筆還款？')) return;
+  l.repayments = (l.repayments || []).filter(r => r.id !== editingRepayId);
+  saveData();
+  closeDialog('dlgRepayment');
+  renderLoanDetail();
+  renderLoansDialog();
+  toast('已刪除');
 }
 function saveRepayment() {
   const l = state.loans.find(x => x.id === viewingLoanId);
@@ -363,15 +366,13 @@ function saveRepayment() {
   const amt = parseFloat($('#rpAmount').value);
   if (!amt || amt <= 0) { toast('請填金額'); return; }
   l.repayments = l.repayments || [];
-  l.repayments.push({
-    id: 'R' + uid(),
-    amount: amt,
-    date: $('#rpDate').value || todayISO(),
-    note: $('#rpNote').value.trim(),
-  });
+  const rec = { amount: amt, date: $('#rpDate').value || todayISO(), note: $('#rpNote').value.trim() };
+  const old = editingRepayId && l.repayments.find(r => r.id === editingRepayId);
+  if (old) Object.assign(old, rec);
+  else l.repayments.push({ id: 'R' + uid(), ...rec });
   saveData();
   closeDialog('dlgRepayment');
-  toast(`已記錄還款 $${fmt(amt)}`);
+  toast(old ? '已更新' : `已記錄還款 $${fmt(amt)}`);
   renderLoanDetail();
   renderLoansDialog();
 }
@@ -905,11 +906,11 @@ function openDialog(id) { $('#' + id).classList.add('show'); }
 function closeDialog(id) { $('#' + id).classList.remove('show'); }
 
 // === 新增/編輯 紀錄 ===
-function openEntryDialog(tx = null) {
+function openEntryDialog(tx = null, type = 'expense') {
   editingId = tx ? tx.id : null;
-  entryType = tx ? tx.type : 'expense';
+  entryType = tx ? tx.type : type;
   selectedTag = tx ? tx.tag : (state.tags[0] || '其他');
-  entryWallet = tx ? tx.wallet : (state.wallets[0]?.id || 'w1');
+  entryWallet = tx ? tx.wallet : (state.wallets.some(w => w.id === currentWallet) ? currentWallet : (state.wallets[0]?.id || 'w1'));
   entryDate = tx ? tx.date : todayISO();
   calcExpr = tx ? String(tx.amount) : '';
   calcVisible = false;
@@ -1328,8 +1329,8 @@ function bindEvents() {
   $$('.quick-btn').forEach(b => {
     b.onclick = () => {
       const k = b.dataset.quick;
-      if (k === 'income') { entryType = 'income'; openEntryDialog(); }
-      else if (k === 'expense') { entryType = 'expense'; openEntryDialog(); }
+      if (k === 'income') openEntryDialog(null, 'income');
+      else if (k === 'expense') openEntryDialog(null, 'expense');
       else if (k === 'transfer') openTransferDialog();
       else if (k === 'budget') openBudgetDialog();
       else if (k === 'loan') openLoansDialog();
@@ -1347,7 +1348,8 @@ function bindEvents() {
     const l = state.loans.find(x => x.id === viewingLoanId);
     if (l) openLoanForm(l);
   };
-  $('#btnAddRepayment').onclick = openAddRepayment;
+  $('#btnAddRepayment').onclick = () => openAddRepayment();
+  $('#btnDeleteRepay').onclick = deleteRepayment;
   $('#btnSaveRepayment').onclick = saveRepayment;
   $('#btnCloseLoan').onclick = toggleCloseLoan;
   $('#ldLend').onclick = () => {
@@ -1684,13 +1686,14 @@ async function joinBookById(id) {
   }
 }
 
-function memberName(book, id) { return (book.members.find(m => m.id === id) || {}).name || '（已移除）'; }
+function memberName(book, id) { return id === FUND ? '公基金' : (book.members.find(m => m.id === id) || {}).name || '（已移除）'; }
 function memberColor(book, id) {
   const i = book.members.findIndex(m => m.id === id);
   return MEMBER_COLORS[(i < 0 ? 0 : i) % MEMBER_COLORS.length];
 }
 function myMemberId(book) { return cloudUser && book.me ? book.me[cloudUser.uid] : null; }
 function avatarHtml(book, id) {
+  if (id === FUND) return `<div class="avatar" style="background:#E8B33A">🏦</div>`;
   const n = memberName(book, id);
   return `<div class="avatar" style="background:${memberColor(book, id)}">${escapeHtml([...n][0] || '?')}</div>`;
 }
@@ -1700,6 +1703,15 @@ const fmt2 = (n) => {
   return Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
+// 公基金：繳款（kind 'deposit'）進公基金，付款人選「公基金」的支出從公基金扣
+const FUND = 'fund';
+const isExp = (it) => !it.kind || it.kind === 'expense';
+function bookFund(book) {
+  const items = bookItems[book.id] || [];
+  const dep = round2(items.filter(it => it.kind === 'deposit').reduce((s, it) => s + it.amount, 0));
+  const spent = round2(items.filter(it => isExp(it) && it.payer === FUND).reduce((s, it) => s + it.amount, 0));
+  return { dep, spent, left: round2(dep - spent) };
+}
 function bookBalances(book) {
   const bal = {};
   book.members.forEach(m => { bal[m.id] = 0; });
@@ -1707,11 +1719,18 @@ function bookBalances(book) {
     if (it.kind === 'settle') {
       bal[it.from] = (bal[it.from] || 0) + it.amount;
       bal[it.to] = (bal[it.to] || 0) - it.amount;
+    } else if (it.kind === 'deposit') {
+      bal[it.from] = (bal[it.from] || 0) + it.amount;   // 繳進公基金 = 先出了錢
     } else {
-      bal[it.payer] = (bal[it.payer] || 0) + it.amount;
+      if (it.payer !== FUND) bal[it.payer] = (bal[it.payer] || 0) + it.amount;
       Object.entries(it.shares || {}).forEach(([mid, a]) => { bal[mid] = (bal[mid] || 0) - a; });
     }
   });
+  // 公基金裡還沒花掉的錢算大家平均持有，這樣「每個月固定繳一樣多」的人彼此是結清的
+  const left = bookFund(book).left;
+  const ids = book.members.map(m => m.id);
+  if (Math.abs(left) > 0.004 && ids.length) ids.forEach(id => { bal[id] -= left / ids.length; });
+  delete bal[FUND];
   Object.keys(bal).forEach(k => { bal[k] = round2(bal[k]); });
   return bal;   // 正 = 應該收回、負 = 應該付出
 }
@@ -1735,7 +1754,7 @@ function settleSuggestions(bal) {
   return out;
 }
 function bookTotal(book) {
-  return round2((bookItems[book.id] || []).filter(it => it.kind !== 'settle').reduce((s, it) => s + it.amount, 0));
+  return round2((bookItems[book.id] || []).filter(isExp).reduce((s, it) => s + it.amount, 0));
 }
 
 function renderShared() {
@@ -1824,6 +1843,7 @@ function renderBookDetail(root, book) {
     <div class="lbl">總花費</div>
     <div class="big">$${fmt2(total)}</div>
     <div class="row">${book.members.map(m => `<span class="chip${m.id === me ? ' me' : ''}">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}</span>`).join('')}</div>
+    ${book.fund ? (() => { const f = bookFund(book); return `<div class="mine fund-line" id="btnGoFund">🏦 公基金剩 <b>$${fmt2(f.left)}</b><small>繳了 $${fmt2(f.dep)} · 用掉 $${fmt2(f.spent)}</small></div>`; })() : ''}
     ${mine}
   </div>
   <div class="seg book-tabs" id="bookTabs">
@@ -1833,7 +1853,7 @@ function renderBookDetail(root, book) {
   </div>`;
 
   if (bookTab === 'stats') {
-    const exps = items.filter(it => it.kind !== 'settle');
+    const exps = items.filter(isExp);
     const months = [...new Set(exps.map(it => it.date.slice(0, 7)))].sort().reverse();
     if (!bookStatMonth || (bookStatMonth !== 'all' && !months.includes(bookStatMonth))) bookStatMonth = months[0] || 'all';
     const list = bookStatMonth === 'all' ? exps : exps.filter(it => it.date.startsWith(bookStatMonth));
@@ -1855,13 +1875,25 @@ function renderBookDetail(root, book) {
       </div>`).join('')}
     </div>
     <div class="card" style="margin:0 14px 12px">
-      <div class="card-head"><div class="card-title">誰先墊付</div></div>
-      ${book.members.filter(m => byPayer[m.id]).map(m => `<div class="bal-row">
+      <div class="card-head"><div class="card-title">誰付的</div></div>
+      ${[{ id: FUND, name: '公基金' }, ...book.members].filter(m => byPayer[m.id]).map(m => `<div class="bal-row">
         ${avatarHtml(book, m.id)}
         <div class="bal-name">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}</div>
         <div class="tx-amount neutral">$${fmt2(byPayer[m.id])}</div>
       </div>`).join('')}
     </div>`;
+    if (book.fund) {
+      const deps = items.filter(it => it.kind === 'deposit' && (bookStatMonth === 'all' || it.date.startsWith(bookStatMonth)));
+      const f = bookFund(book);
+      html += `<div class="card" style="margin:0 14px 12px">
+        <div class="card-head"><div class="card-title">🏦 公基金${bookStatMonth === 'all' ? '' : ' · ' + mLabel(bookStatMonth) + '繳款'}</div><div class="card-title" style="color:var(--ink)">剩 $${fmt2(f.left)}</div></div>
+        ${book.members.map(m => { const v = round2(deps.filter(d => d.from === m.id).reduce((s, d) => s + d.amount, 0)); return `<div class="bal-row">
+          ${avatarHtml(book, m.id)}
+          <div class="bal-name">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}</div>
+          <div class="tx-amount ${v ? 'income' : 'neutral'}">${v ? '繳 $' + fmt2(v) : '還沒繳'}</div>
+        </div>`; }).join('')}
+      </div>`;
+    }
     root.innerHTML = html;
     bindBookDetail(book);
     root.querySelectorAll('#bookStatMonths button').forEach(b => { b.onclick = () => { bookStatMonth = b.dataset.m; renderShared(); }; });
@@ -1883,12 +1915,25 @@ function renderBookDetail(root, book) {
           html += `<div class="date-sep">${it.date.slice(5).replace('-', '/')}（${wd}）</div><div class="tx-card">`;
           open = true; lastDate = it.date;
         }
+        if (it.kind === 'deposit') {
+          html += `<div class="tx-item" data-deposit="${it.id}">
+            ${avatarHtml(book, it.from)}
+            <div class="tx-body">
+              <div class="tx-title">${escapeHtml(memberName(book, it.from))} 繳公基金</div>
+              <div class="tx-meta"><span class="pill green">公基金</span>${it.note ? ' ' + escapeHtml(it.note) : ''}</div>
+            </div>
+            <div class="tx-amount income"><small>存入</small>$${fmt2(it.amount)}</div>
+          </div>`;
+          return;
+        }
         const n = Object.keys(it.shares || {}).length;
         // 右邊直接寫「這筆對我的結果」：我付的 → 應收（總額 − 我的份）；別人付的 → 應付我的份
         let right = `<div class="tx-amount neutral">$${fmt2(it.amount)}</div>`;
         if (me) {
           const myShare = (it.shares || {})[me] || 0;
           const net = it.payer === me ? round2(it.amount - myShare) : -myShare;
+          if (it.payer === FUND) right = `<div class="tx-amount neutral"><small>公基金付</small>$${fmt2(it.amount)}</div>`;
+          else
           right = Math.abs(net) < 0.005
             ? `<div class="tx-amount neutral"><small>${it.payer === me ? '只有你的份' : '沒有你的份'}</small></div>`
             : `<div class="tx-amount ${net > 0 ? 'income' : 'expense'}"><small>${net > 0 ? '你應收' : '你應付'}</small>$${fmt2(net)}</div>`;
@@ -1897,7 +1942,7 @@ function renderBookDetail(root, book) {
           ${avatarHtml(book, it.payer)}
           <div class="tx-body">
             <div class="tx-title">${escapeHtml(it.title || '共同支出')}</div>
-            <div class="tx-meta">${it.cat ? `<span class="pill gray">${escapeHtml(it.cat)}</span> ` : ''}${escapeHtml(memberName(book, it.payer))} 付 $${fmt2(it.amount)} · ${n} 人${it.mode === 'custom' ? '自訂分' : '平分'}</div>
+            <div class="tx-meta">${it.cat ? `<span class="pill gray">${escapeHtml(it.cat)}</span> ` : ''}${it.payer === FUND ? '公基金' : escapeHtml(memberName(book, it.payer))} 付 $${fmt2(it.amount)} · ${n} 人${it.mode === 'custom' ? '自訂分' : '平分'}</div>
           </div>
           ${right}
         </div>`;
@@ -1920,11 +1965,12 @@ function renderBookDetail(root, book) {
       <div class="card-head"><div class="card-title">每個人的狀況</div></div>
       ${book.members.map(m => {
         const v = bal[m.id] || 0;
-        const paid = round2((bookItems[book.id] || []).filter(it => it.kind !== 'settle' && it.payer === m.id).reduce((s, it) => s + it.amount, 0));
-        const owe = round2((bookItems[book.id] || []).filter(it => it.kind !== 'settle').reduce((s, it) => s + ((it.shares || {})[m.id] || 0), 0));
+        const paid = round2((bookItems[book.id] || []).filter(it => isExp(it) && it.payer === m.id).reduce((s, it) => s + it.amount, 0));
+        const owe = round2((bookItems[book.id] || []).filter(isExp).reduce((s, it) => s + ((it.shares || {})[m.id] || 0), 0));
+        const dep = round2((bookItems[book.id] || []).filter(it => it.kind === 'deposit' && it.from === m.id).reduce((s, it) => s + it.amount, 0));
         return `<div class="bal-row">
           ${avatarHtml(book, m.id)}
-          <div class="bal-name">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}<small>付了 $${fmt2(paid)} · 該負擔 $${fmt2(owe)}</small></div>
+          <div class="bal-name">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}<small>${book.fund ? `繳公基金 $${fmt2(dep)} · ` : ''}墊付 $${fmt2(paid)} · 該負擔 $${fmt2(owe)}</small></div>
           <div class="tx-amount ${!hasItems || Math.abs(v) < 0.005 ? 'neutral' : v > 0 ? 'income' : 'expense'}">${!hasItems ? '—' : Math.abs(v) < 0.005 ? '結清' : (v > 0 ? '收 $' : '付 $') + fmt2(v)}</div>
         </div>`;
       }).join('')}
@@ -1963,10 +2009,16 @@ function renderBookDetail(root, book) {
     });
     return;
   }
-  html += `<button class="btn-primary" id="btnAddShared" style="margin-top:16px">＋ 記一筆共同支出</button>`;
+  html += book.fund
+    ? `<div class="book-actions"><button class="btn-primary" id="btnAddShared">＋ 記一筆支出</button><button class="btn-primary fund" id="btnAddDeposit">🏦 繳公基金</button></div>`
+    : `<button class="btn-primary" id="btnAddShared" style="margin-top:16px">＋ 記一筆共同支出</button>`;
   root.innerHTML = html;
   bindBookDetail(book);
   $('#btnAddShared').onclick = () => openSharedForm();
+  if (book.fund) $('#btnAddDeposit').onclick = () => openDepositForm();
+  root.querySelectorAll('[data-deposit]').forEach(el => {
+    el.onclick = () => openDepositForm((bookItems[book.id] || []).find(x => x.id === el.dataset.deposit));
+  });
   root.querySelectorAll('[data-item]').forEach(el => {
     el.onclick = () => openSharedForm((bookItems[book.id] || []).find(x => x.id === el.dataset.item));
   });
@@ -1979,6 +2031,7 @@ function bindBookDetail(book) {
   $$('#bookTabs button').forEach(b => { b.onclick = () => { bookTab = b.dataset.tab; renderShared(); }; });
   const pick = $('#btnPickMe'); if (pick) pick.onclick = () => openBookForm(book, true);
   const gs = $('#btnGoSettle'); if (gs) gs.onclick = () => { bookTab = 'settle'; renderShared(); };
+  const gf = $('#btnGoFund'); if (gf) gf.onclick = () => { bookTab = 'stats'; renderShared(); };
 }
 
 async function shareBook(book) {
@@ -1994,14 +2047,54 @@ async function shareBook(book) {
 // --- 帳本 新增 / 編輯 ---
 let bookForm = null;   // { id, name, emoji, members:[{id,name}], me }
 let bookStatMonth = null;
+let depForm = null;
+function openDepositForm(item = null) {
+  const book = books.find(b => b.id === currentBookId);
+  if (!book) return;
+  depForm = { id: item ? item.id : null, createdAt: item ? item.createdAt : null, from: item ? item.from : (myMemberId(book) || book.members[0].id) };
+  $('#depTitle').textContent = item ? '編輯公基金繳款' : '繳公基金';
+  $('#btnDeleteDep').hidden = !item;
+  $('#depAmount').value = item ? item.amount : '';
+  $('#depDate').value = item ? item.date : todayISO();
+  $('#depNote').value = item ? (item.note || '') : '';
+  renderDepForm();
+  openDialog('dlgDeposit');
+  if (!item) setTimeout(() => $('#depAmount').focus(), 80);
+}
+function renderDepForm() {
+  const book = books.find(b => b.id === currentBookId);
+  const w = $('#depWho');
+  w.innerHTML = '';
+  book.members.forEach(m => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = m.name;
+    b.className = depForm.from === m.id ? 'active' : '';
+    b.onclick = () => { depForm.from = m.id; renderDepForm(); };
+    w.appendChild(b);
+  });
+}
+async function saveDeposit() {
+  const amount = round2(parseFloat($('#depAmount').value) || 0);
+  if (amount <= 0) { toast('請輸入金額'); return; }
+  const item = { id: depForm.id || uid(), kind: 'deposit', from: depForm.from, amount, date: $('#depDate').value || todayISO(), note: $('#depNote').value.trim(), createdAt: depForm.createdAt || Date.now(), createdBy: cloudUser.uid };
+  try { await window.Cloud.saveItem(currentBookId, item); closeDialog('dlgDeposit'); toast(depForm.id ? '已更新' : '已存入公基金 ✓'); }
+  catch (e) { console.warn(e); toast('儲存失敗，請再試一次'); }
+}
+async function deleteDeposit() {
+  if (!depForm.id || !confirm('刪除這筆公基金繳款？')) return;
+  await window.Cloud.deleteItem(currentBookId, depForm.id);
+  closeDialog('dlgDeposit');
+  toast('已刪除');
+}
 function openBookForm(book, focusMe = false) {
   if (!cloudUser) { showAuth(); return; }
   if (book) {
-    bookForm = { id: book.id, name: book.name, emoji: book.emoji || '🏠', members: book.members.map(m => ({ ...m })), me: myMemberId(book) || null, ownerUid: book.ownerUid, cats: bookCats(book).slice() };
+    bookForm = { id: book.id, name: book.name, emoji: book.emoji || '🏠', members: book.members.map(m => ({ ...m })), me: myMemberId(book) || null, ownerUid: book.ownerUid, cats: bookCats(book).slice(), fund: !!book.fund };
   } else {
     const myName = (cloudUser.name || cloudUser.email.split('@')[0] || '我').slice(0, 8);
     const mid = 'm' + uid();
-    bookForm = { id: null, name: '', emoji: '✈️', members: [{ id: mid, name: myName }], me: mid, tpl: 'trip', cats: BOOK_TEMPLATES[0].cats.slice(), importFrom: null };
+    bookForm = { id: null, name: '', emoji: '✈️', members: [{ id: mid, name: myName }], me: mid, tpl: 'trip', cats: BOOK_TEMPLATES[0].cats.slice(), importFrom: null, fund: false };
   }
   $('#bookTplWrap').hidden = !!book;
   $('#bookImportWrap').hidden = !!book || books.length === 0;
@@ -2030,7 +2123,7 @@ function renderBookForm() {
     b.type = 'button';
     b.textContent = `${t.emoji} ${t.name}`;
     b.className = bookForm.tpl === t.k ? 'active' : '';
-    b.onclick = () => { bookForm.tpl = t.k; bookForm.emoji = t.emoji; bookForm.cats = t.cats.slice(); renderBookForm(); };
+    b.onclick = () => { bookForm.tpl = t.k; bookForm.emoji = t.emoji; bookForm.cats = t.cats.slice(); bookForm.fund = t.k === 'care'; renderBookForm(); };
     tw.appendChild(b);
   });
   // 從舊帳本帶入成員
@@ -2053,6 +2146,10 @@ function renderBookForm() {
     };
     iw.appendChild(b);
   });
+  const fw = $('#bookFund');
+  fw.innerHTML = `<button type="button" class="${bookForm.fund ? '' : 'active'}">各自墊付，事後結算</button><button type="button" class="${bookForm.fund ? 'active' : ''}">🏦 有公基金（也能墊付）</button>`;
+  fw.children[0].onclick = () => { bookForm.fund = false; renderBookForm(); };
+  fw.children[1].onclick = () => { bookForm.fund = true; renderBookForm(); };
   // 分類
   const cw = $('#bookCats');
   cw.innerHTML = '';
@@ -2110,7 +2207,10 @@ async function saveBook() {
   if (bookForm.members.length < 1) { toast('至少要有 1 位成員'); return; }
   const newCat = $('#bookNewCat').value.trim();
   if (newCat && !bookForm.cats.includes(newCat)) bookForm.cats.push(newCat);
-  const data = { name, emoji: bookForm.emoji, members: bookForm.members, myMemberId: bookForm.me, cats: bookForm.cats };
+  if (bookForm.id && !bookForm.fund && (bookItems[bookForm.id] || []).some(it => it.kind === 'deposit' || it.payer === FUND)) {
+    toast('這本已經有公基金紀錄，不能關掉公基金'); return;
+  }
+  const data = { name, emoji: bookForm.emoji, members: bookForm.members, myMemberId: bookForm.me, cats: bookForm.cats, fund: !!bookForm.fund };
   const src = !bookForm.id && bookForm.importFrom ? books.find(b => b.id === bookForm.importFrom) : null;
   if (src) { data.importUids = src.memberUids || []; data.importMe = src.me || {}; }
   $('#btnSaveBook').disabled = true;
@@ -2160,7 +2260,7 @@ function openSharedForm(item = null) {
   shForm = {
     id: item ? item.id : null,
     createdAt: item ? item.createdAt : null,
-    payer: item ? item.payer : (me || book.members[0].id),
+    payer: item ? item.payer : (book.fund ? FUND : (me || book.members[0].id)),
     mode: item ? (item.mode || 'equal') : 'equal',
     parts: new Set(item ? Object.keys(item.shares || {}) : book.members.map(m => m.id)),
     custom: item && item.mode === 'custom' ? { ...item.shares } : {},
@@ -2202,7 +2302,7 @@ function renderSharedForm() {
   });
   const pw = $('#shPayer');
   pw.innerHTML = '';
-  book.members.forEach(m => {
+  [...(book.fund ? [{ id: FUND, name: '🏦 公基金' }] : []), ...book.members].forEach(m => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = m.name;
@@ -2307,6 +2407,8 @@ function bindSharedEvents() {
   $('#btnDeleteBook').onclick = deleteBook;
   $('#btnLeaveBook').onclick = leaveBook;
   $('#btnSaveShared').onclick = saveShared;
+  $('#btnSaveDep').onclick = saveDeposit;
+  $('#btnDeleteDep').onclick = deleteDeposit;
   $('#btnDeleteShared').onclick = deleteShared;
   $('#shAmount').oninput = () => renderShareRows();
   $$('#shMode button').forEach(b => {
