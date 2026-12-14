@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=9" />
+<link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
 
@@ -56,14 +56,6 @@
             <div class="val">$<span id="todayExpense">0</span></div>
           </div>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">我的帳戶</div>
-          <span class="card-link" id="btnEditAccounts">編輯 ›</span>
-        </div>
-        <div id="accountsList"></div>
       </div>
 
       <div class="card month-card" id="monthCardClickable">
@@ -520,6 +512,20 @@
 
 
 <!-- ============== Dialog: 編輯錢包 ============== -->
+<div class="dialog-bg" id="dlgPickWallet">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">選擇帳戶</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <div class="profile-card" style="margin:0 16px;padding:4px 16px" id="accountsList"></div>
+      <button class="acct-more" id="btnEditAccounts" style="margin:12px 16px 0;width:calc(100% - 32px)">編輯帳戶／設定首頁顯示哪 3 個</button>
+    </div>
+  </div>
+</div>
+
 <div class="dialog-bg" id="dlgWallets">
   <div class="dialog">
     <div class="dialog-head">
@@ -628,8 +634,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=9"></script>
-<script type="module" src="cloud.js?v=9"></script>
+<script src="app.js?v=10"></script>
+<script type="module" src="cloud.js?v=10"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

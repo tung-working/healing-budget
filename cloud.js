@@ -36,7 +36,7 @@ try {
   db = initializeFirestore(app, { ignoreUndefinedProperties: true });
 }
 
-const SETTINGS_KEYS = ['wallets', 'tags', 'tagEmojis', 'monthlyBudget', 'hideBalance', 'loans', 'lastBackupAt'];
+const SETTINGS_KEYS = ['wallets', 'tags', 'tagEmojis', 'monthlyBudget', 'hideBalance', 'loans', 'lastBackupAt', 'pinnedWallets'];
 const pick = (o) => { const r = {}; SETTINGS_KEYS.forEach(k => { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; };
 
 let uid = null;

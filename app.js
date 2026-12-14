@@ -529,17 +529,32 @@ function txItemHtml(t, opts = {}) {
   </div>`;
 }
 
-// 首頁上方：只在「只看某個帳戶」時顯示一顆可取消的膠囊（帳戶多了不會擠爆）
+// 首頁上方：全部 + 3 個常用帳戶（可自訂），其他帳戶點「全部」挑
+function pinnedWallets() {
+  const ids = (state.pinnedWallets || []).filter(id => state.wallets.some(w => w.id === id));
+  const list = ids.length ? ids.map(id => state.wallets.find(w => w.id === id)) : state.wallets.slice(0, 3);
+  return list.slice(0, 3);
+}
 function renderHomeWalletChips() {
   const wrap = $('#homeWalletChips');
   if (!wrap) return;
-  const w = state.wallets.find(x => x.id === currentWallet);
-  if (!w) { currentWallet = 'all'; wrap.innerHTML = ''; wrap.hidden = true; return; }
-  wrap.hidden = false;
-  wrap.innerHTML = `<button class="wallet-chip active">${wType(w).ico} ${escapeHtml(w.name)}　✕</button>`;
-  wrap.firstChild.onclick = () => { currentWallet = 'all'; renderHome(); };
+  if (currentWallet !== 'all' && !state.wallets.some(w => w.id === currentWallet)) currentWallet = 'all';
+  const pins = pinnedWallets();
+  const other = currentWallet !== 'all' && !pins.some(w => w.id === currentWallet) ? state.wallets.find(w => w.id === currentWallet) : null;
+  wrap.innerHTML = '';
+  const allBtn = document.createElement('button');
+  allBtn.className = 'wallet-chip' + (currentWallet === 'all' || other ? ' active' : '');
+  allBtn.textContent = (other ? other.name : '全部') + ' ▾';
+  allBtn.onclick = () => { renderAccountsCard(); openDialog('dlgPickWallet'); };
+  wrap.appendChild(allBtn);
+  pins.forEach(w => {
+    const btn = document.createElement('button');
+    btn.className = 'wallet-chip' + (currentWallet === w.id ? ' active' : '');
+    btn.textContent = w.name;
+    btn.onclick = () => { currentWallet = w.id; renderHome(); };
+    wrap.appendChild(btn);
+  });
 }
-let acctExpanded = false;
 
 // ============================================
 // === 日曆頁 render
@@ -747,6 +762,7 @@ function renderWalletEditor(sel = walletEditTarget) {
       <div class="acct-line">
         <select class="acct-type">${WALLET_TYPES.map(t => `<option value="${t.k}" ${wType(w).k === t.k ? 'selected' : ''}>${t.ico} ${t.name}</option>`).join('')}</select>
         <input class="acct-name" type="text" value="${escapeHtml(w.name)}" maxlength="16" />
+        <button class="pin-btn${pinnedWallets().some(x => x.id === w.id) ? ' on' : ''}" title="首頁顯示">★</button>
         <button class="del-btn" ${canDelete ? '' : 'disabled style="opacity:0.3"'}>×</button>
       </div>
       <div class="acct-line sub">
@@ -758,6 +774,16 @@ function renderWalletEditor(sel = walletEditTarget) {
     const sel = row.querySelector('.acct-type');
     const opIn = row.querySelector('.acct-open');
     const del = row.querySelector('.del-btn');
+    row.querySelector('.pin-btn').onclick = () => {
+      let pins = pinnedWallets().map(x => x.id);
+      if (pins.includes(w.id)) pins = pins.filter(id => id !== w.id);
+      else if (pins.length >= 3) { toast('首頁最多放 3 個，先取消一個 ★'); return; }
+      else pins.push(w.id);
+      state.pinnedWallets = pins.length ? pins : [w.id];
+      saveData();
+      renderWalletEditor();
+      if (currentView === 'home') renderHome();
+    };
     inp.onchange = () => {
       state.wallets[idx].name = inp.value.trim() || `錢包 ${idx+1}`;
       saveData();
@@ -1290,7 +1316,7 @@ function bindEvents() {
 
   // 首頁
   $('#btnGoProfile').onclick = () => switchView('profile');
-  $('#btnEditAccounts').onclick = () => { renderWalletEditor('#walletEditDlg'); openDialog('dlgWallets'); };
+  $('#btnEditAccounts').onclick = () => { closeDialog('dlgPickWallet'); renderWalletEditor('#walletEditDlg'); openDialog('dlgWallets'); };
   $('#btnProfileBack').onclick = () => switchView(prevView || 'home');
   $('#btnToggleEye').onclick = () => {
     state.hideBalance = !state.hideBalance;
@@ -2255,31 +2281,19 @@ function renderAccountsCard() {
   const el = $('#accountsList');
   if (!el) return;
   const hide = state.hideBalance;
-  const LIMIT = 5;
-  let list = state.wallets;
-  const more = list.length - LIMIT;
-  if (more > 0 && !acctExpanded) {
-    // 收合時：被選中的那個一定要看得到
-    list = list.slice(0, LIMIT);
-    const sel = state.wallets.find(x => x.id === currentWallet);
-    if (sel && !list.includes(sel)) list = [...list.slice(0, LIMIT - 1), sel];
-  }
-  el.innerHTML = list.map(w => {
-    const b = walletBalance(w);
-    const t = wType(w);
-    let val, cls = '';
-    if (w.type === 'card') { val = b < 0 ? `未繳 $${fmt(-b)}` : '已繳清'; cls = b < 0 ? 'neg' : 'muted'; }
-    else { val = (b < 0 ? '-$' : '$') + fmt(b); cls = b < 0 ? 'neg' : ''; }
-    if (hide) { val = '✱✱✱'; cls = 'muted'; }
-    return `<div class="acct-row${currentWallet === w.id ? ' on' : ''}" data-w="${w.id}">
-      <span class="acct-ico">${t.ico}</span>
-      <span class="acct-nm">${escapeHtml(w.name)}<small>${t.name}</small></span>
-      <span class="acct-val ${cls}">${val}</span>
+  const total = state.wallets.reduce((s, w) => s + walletBalance(w), 0);
+  const row = (id, ico, nm, sub, val, cls) => `<div class="acct-row${currentWallet === id ? ' on' : ''}" data-w="${id}">
+      <span class="acct-ico">${ico}</span>
+      <span class="acct-nm">${escapeHtml(nm)}<small>${sub}</small></span>
+      <span class="acct-val ${hide ? 'muted' : cls}">${hide ? '✱✱✱' : val}</span>
     </div>`;
-  }).join('') + (more > 0 ? `<button class="acct-more" id="btnAcctMore">${acctExpanded ? '收起' : `顯示全部 ${state.wallets.length} 個`}</button>` : '');
-  const mb = $('#btnAcctMore');
-  if (mb) mb.onclick = () => { acctExpanded = !acctExpanded; renderAccountsCard(); };
+  el.innerHTML = row('all', '🗂️', '全部', `${state.wallets.length} 個帳戶`, (total < 0 ? '-$' : '$') + fmt(total), total < 0 ? 'neg' : '')
+    + state.wallets.map(w => {
+      const b = walletBalance(w), t = wType(w);
+      if (w.type === 'card') return row(w.id, t.ico, w.name, t.name, b < 0 ? `未繳 $${fmt(-b)}` : '已繳清', b < 0 ? 'neg' : 'muted');
+      return row(w.id, t.ico, w.name, t.name, (b < 0 ? '-$' : '$') + fmt(b), b < 0 ? 'neg' : '');
+    }).join('');
   el.querySelectorAll('.acct-row').forEach(r => {
-    r.onclick = () => { currentWallet = currentWallet === r.dataset.w ? 'all' : r.dataset.w; renderHome(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    r.onclick = () => { currentWallet = r.dataset.w; closeDialog('dlgPickWallet'); renderHome(); };
   });
 }
