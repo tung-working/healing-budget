@@ -142,7 +142,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .budget-bar .fill.danger { background: var(--exp); }
 
 /* 快速按鈕 */
-.quick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .quick-btn.loan .ico { background: var(--exp-soft); font-size: 18px; }
 .quick-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; }
 .quick-btn .ico { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 20px; font-weight: 700; }
@@ -573,3 +573,19 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .book-actions { display: flex; gap: 10px; margin: 16px 14px 0; }
 .book-actions .btn-primary { flex: 1; margin: 0; }
 .book-actions .btn-primary.fund { background: #E8B33A; box-shadow: 0 6px 16px rgba(232,179,58,.3); }
+
+/* 首頁借貸卡 */
+.loan-mini-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.loan-mini-sum > div { background: var(--hover); border-radius: 12px; padding: 9px 12px; }
+.loan-mini-sum small { display: block; font-size: 11.5px; color: var(--ink-mute); }
+.loan-mini-sum b { font-family: var(--font-round); font-size: 17px; }
+.loan-mini-sum b.inc { color: var(--inc); } .loan-mini-sum b.exp { color: var(--exp); }
+.loan-mini { padding: 10px 0; cursor: pointer; }
+.loan-mini + .loan-mini { border-top: 1px solid var(--line); }
+.loan-mini-top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.loan-mini-top em { font-style: normal; font-size: 11px; font-weight: 700; margin-left: 6px; padding: 1px 7px; border-radius: 99px; }
+.loan-mini-top em.lend { background: var(--inc-soft); color: var(--inc); }
+.loan-mini-top em.borrow { background: var(--exp-soft); color: var(--exp); }
+.loan-mini-top b { font-family: var(--font-round); }
+.loan-mini-empty { font-size: 13px; color: var(--ink-mute); text-align: center; padding: 8px 0 2px; }
+.loan-mini-more { text-align: center; font-size: 13px; font-weight: 700; color: var(--blue-deep); padding: 8px 0 2px; border-top: 1px solid var(--line); cursor: pointer; }

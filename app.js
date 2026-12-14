@@ -6,6 +6,7 @@
 const STORAGE_KEY = 'healing-budget-v1';
 
 const DEFAULT_TAG_EMOJI = {
+  '共同支出': '👥', '公基金': '🏦',
   '日用': '🧺','菜錢': '🥬','吃喝': '🍱','早餐': '🍞','午餐': '🍗',
   '晚餐': '🍚','宵夜': '🍜','飲品': '🥤','咖啡': '☕','水果': '🍉',
   '甜品': '🍮','甜點': '🍰','零食': '🍪','速食': '🍔','日料': '🍣',
@@ -96,7 +97,9 @@ const WALLET_TYPES = [
 const wType = (w) => WALLET_TYPES.find(x => x.k === (w && w.type)) || WALLET_TYPES[0];
 const isTransfer = (t) => t.tag === '轉帳';
 // 收支統計不算轉帳（轉帳只是錢換地方放）
-const sumType = (list, type) => list.filter(t => t.type === type && !isTransfer(t)).reduce((s, t) => s + t.amount, 0);
+// 共同帳本墊付的整筆從帳戶扣，但收支統計只算「我的份」
+const statAmt = (t) => (t.link && typeof t.link.share === 'number') ? t.link.share : t.amount;
+const sumType = (list, type) => list.filter(t => t.type === type && !isTransfer(t)).reduce((s, t) => s + statAmt(t), 0);
 // 單一帳戶餘額 = 期初 + 收入 − 支出（含轉帳）；信用卡負數 = 未繳
 function walletBalance(w) {
   let b = Number(w.opening) || 0;
@@ -170,7 +173,31 @@ function openLoansDialog() {
   openDialog('dlgLoans');
 }
 
+function renderHomeLoans() {
+  const el = $('#homeLoans');
+  if (!el) return;
+  const active = (state.loans || []).filter(l => !loanIsClosed(l));
+  const lent = active.filter(l => l.direction === 'lend').reduce((s, l) => s + loanRemaining(l), 0);
+  const borrowed = active.filter(l => l.direction === 'borrow').reduce((s, l) => s + loanRemaining(l), 0);
+  const list = active.slice().sort((a, b) => loanRemaining(b) - loanRemaining(a)).slice(0, 3);
+  el.innerHTML = `
+    <div class="loan-mini-sum">
+      <div><small>別人欠我</small><b class="inc">$${fmt(lent)}</b></div>
+      <div><small>我欠別人</small><b class="exp">$${fmt(borrowed)}</b></div>
+    </div>
+    ${list.length === 0 ? `<div class="loan-mini-empty">沒有進行中的借貸</div>` : list.map(l => `
+      <div class="loan-mini" data-loan="${l.id}">
+        <div class="loan-mini-top"><span><b>${escapeHtml(l.counterparty)}</b><em class="${l.direction}">${l.direction === 'lend' ? '借給他' : '跟他借'}</em></span><span>剩 <b>$${fmt(loanRemaining(l))}</b></span></div>
+        <div class="loan-card-progress" style="margin:6px 0 0"><div class="fill ${l.direction}" style="width:${loanProgress(l)}%"></div></div>
+      </div>`).join('')}
+    ${active.length > 3 ? `<div class="loan-mini-more" id="btnHomeLoansMore">還有 ${active.length - 3} 筆進行中 ›</div>` : ''}
+    <button class="acct-more" id="btnHomeAddLoan">＋ 新增借貸</button>`;
+  const more = $('#btnHomeLoansMore'); if (more) more.onclick = openLoansDialog;
+  el.querySelectorAll('[data-loan]').forEach(r => { r.onclick = () => { renderLoansDialog(); openDialog('dlgLoans'); openLoanDetail(r.dataset.loan); }; });
+  $('#btnHomeAddLoan').onclick = () => openLoanForm();
+}
 function renderLoansDialog() {
+  setTimeout(renderHomeLoans, 0);
   const loans = state.loans || [];
   const lent = loans.filter(l => l.direction === 'lend' && !loanIsClosed(l)).reduce((s, l) => s + loanRemaining(l), 0);
   const borrowed = loans.filter(l => l.direction === 'borrow' && !loanIsClosed(l)).reduce((s, l) => s + loanRemaining(l), 0);
@@ -431,6 +458,7 @@ function txAll() {
 // === 首頁 render
 // ============================================
 function renderHome() {
+  renderHomeLoans();
   // 錢包 chips
   renderHomeWalletChips();
 
@@ -653,7 +681,7 @@ function renderDonut(expTx) {
   const svg = $('#donutSvg');
   const legend = $('#donutLegend');
   const totalEl = $('#donutTotal');
-  const total = expTx.reduce((s, t) => s + t.amount, 0);
+  const total = expTx.reduce((s, t) => s + statAmt(t), 0);
   totalEl.textContent = '$' + fmt(total);
 
   if (total === 0) {
@@ -663,7 +691,7 @@ function renderDonut(expTx) {
   }
 
   const sums = {};
-  expTx.forEach(t => { sums[t.tag] = (sums[t.tag] || 0) + t.amount; });
+  expTx.forEach(t => { sums[t.tag] = (sums[t.tag] || 0) + statAmt(t); });
   const items = Object.entries(sums).sort((a, b) => b[1] - a[1]);
 
   const cx = 50, cy = 50, r = 40, stroke = 14;
@@ -705,7 +733,7 @@ function renderBarChart() {
     ...M,
     amt: state.transactions
       .filter(t => t.type === 'expense' && !isTransfer(t) && monthOf(t.date) === M.ym)
-      .reduce((s, t) => s + t.amount, 0),
+      .reduce((s, t) => s + statAmt(t), 0),
   }));
   const max = Math.max(1, ...data.map(d => d.amt));
   const peakIdx = data.findIndex(d => d.amt === max && d.amt > 0);
@@ -1011,7 +1039,7 @@ function saveEntry() {
   };
   if (editingId) {
     const i = state.transactions.findIndex(t => t.id === editingId);
-    if (i >= 0) state.transactions[i] = data;
+    if (i >= 0) state.transactions[i] = state.transactions[i].link ? { ...state.transactions[i], ...data } : data;
   } else {
     state.transactions.push(data);
   }
@@ -1333,12 +1361,13 @@ function bindEvents() {
       else if (k === 'expense') openEntryDialog(null, 'expense');
       else if (k === 'transfer') openTransferDialog();
       else if (k === 'budget') openBudgetDialog();
-      else if (k === 'loan') openLoansDialog();
+
     };
   });
 
   // 我的頁的借貸入口
   $('#rowGoLoans').onclick = openLoansDialog;
+  $('#btnHomeLoansAll').onclick = openLoansDialog;
 
   // 借貸
   $('#btnNewLoan').onclick = () => openLoanForm();
@@ -2047,11 +2076,47 @@ async function shareBook(book) {
 // --- 帳本 新增 / 編輯 ---
 let bookForm = null;   // { id, name, emoji, members:[{id,name}], me }
 let bookStatMonth = null;
+// 「從我的哪個帳戶付」：在個人帳記一筆，id 固定 bk_<項目id>，改/刪共同項目會跟著改/刪
+const LINK_WALLET_KEY = 'hb-link-wallet';
+function linkedTx(itemId) { return state.transactions.find(t => t.id === 'bk_' + itemId); }
+function defaultLinkWallet() {
+  const w = localStorage.getItem(LINK_WALLET_KEY);
+  return w === 'none' ? '' : (state.wallets.some(x => x.id === w) ? w : (state.wallets[0] || {}).id || '');
+}
+function renderLinkWallet(wrapSel, pickSel, show, cur, onPick) {
+  $(wrapSel).hidden = !show;
+  if (!show) return;
+  const w = $(pickSel);
+  w.innerHTML = '';
+  [{ id: '', name: '不記到個人帳' }, ...state.wallets.map(x => ({ id: x.id, name: `${wType(x).ico} ${x.name}` }))].forEach(o => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = o.name;
+    b.className = cur === o.id ? 'active' : '';
+    b.onclick = () => onPick(o.id);
+    w.appendChild(b);
+  });
+}
+function syncLinkedTx(book, item, walletId, share, tag, title) {
+  const id = 'bk_' + item.id;
+  const i = state.transactions.findIndex(t => t.id === id);
+  localStorage.setItem(LINK_WALLET_KEY, walletId || 'none');
+  if (!walletId) { if (i >= 0) { state.transactions.splice(i, 1); saveData(); } return; }
+  const tx = { id, wallet: walletId, type: 'expense', amount: item.amount, tag, note: `${book.name}・${title}`.slice(0, 50), date: item.date,
+    link: { book: book.id, item: item.id, share: round2(share) } };
+  if (i >= 0) state.transactions[i] = tx; else state.transactions.push(tx);
+  saveData();
+}
+function removeLinkedTx(itemId) {
+  const i = state.transactions.findIndex(t => t.id === 'bk_' + itemId);
+  if (i >= 0) { state.transactions.splice(i, 1); saveData(); }
+}
 let depForm = null;
 function openDepositForm(item = null) {
   const book = books.find(b => b.id === currentBookId);
   if (!book) return;
-  depForm = { id: item ? item.id : null, createdAt: item ? item.createdAt : null, from: item ? item.from : (myMemberId(book) || book.members[0].id) };
+  depForm = { id: item ? item.id : null, createdAt: item ? item.createdAt : null, from: item ? item.from : (myMemberId(book) || book.members[0].id),
+    wallet: item ? ((linkedTx(item.id) || {}).wallet || '') : defaultLinkWallet() };
   $('#depTitle').textContent = item ? '編輯公基金繳款' : '繳公基金';
   $('#btnDeleteDep').hidden = !item;
   $('#depAmount').value = item ? item.amount : '';
@@ -2073,17 +2138,24 @@ function renderDepForm() {
     b.onclick = () => { depForm.from = m.id; renderDepForm(); };
     w.appendChild(b);
   });
+  renderLinkWallet('#depWalletWrap', '#depWallet', depForm.from === myMemberId(book), depForm.wallet, (id) => { depForm.wallet = id; renderDepForm(); });
 }
 async function saveDeposit() {
   const amount = round2(parseFloat($('#depAmount').value) || 0);
   if (amount <= 0) { toast('請輸入金額'); return; }
   const item = { id: depForm.id || uid(), kind: 'deposit', from: depForm.from, amount, date: $('#depDate').value || todayISO(), note: $('#depNote').value.trim(), createdAt: depForm.createdAt || Date.now(), createdBy: cloudUser.uid };
-  try { await window.Cloud.saveItem(currentBookId, item); closeDialog('dlgDeposit'); toast(depForm.id ? '已更新' : '已存入公基金 ✓'); }
+  try {
+    await window.Cloud.saveItem(currentBookId, item);
+    const book = books.find(b => b.id === currentBookId);
+    if (item.from === myMemberId(book)) syncLinkedTx(book, item, depForm.wallet, amount, '公基金', item.note ? `繳公基金（${item.note}）` : '繳公基金');
+    else removeLinkedTx(item.id);
+    closeDialog('dlgDeposit'); toast(depForm.id ? '已更新' : '已存入公基金 ✓'); }
   catch (e) { console.warn(e); toast('儲存失敗，請再試一次'); }
 }
 async function deleteDeposit() {
   if (!depForm.id || !confirm('刪除這筆公基金繳款？')) return;
   await window.Cloud.deleteItem(currentBookId, depForm.id);
+  removeLinkedTx(depForm.id);
   closeDialog('dlgDeposit');
   toast('已刪除');
 }
@@ -2265,6 +2337,7 @@ function openSharedForm(item = null) {
     parts: new Set(item ? Object.keys(item.shares || {}) : book.members.map(m => m.id)),
     custom: item && item.mode === 'custom' ? { ...item.shares } : {},
     cat: item ? (item.cat || '') : '',
+    wallet: item ? ((linkedTx(item.id) || {}).wallet || '') : defaultLinkWallet(),
   };
   $('#sharedFormTitle').textContent = item ? '編輯共同支出' : '記一筆共同支出';
   $('#btnDeleteShared').hidden = !item;
@@ -2311,6 +2384,8 @@ function renderSharedForm() {
     pw.appendChild(b);
   });
   $$('#shMode button').forEach(b => b.classList.toggle('active', b.dataset.mode === shForm.mode));
+  const meId = myMemberId(book);
+  renderLinkWallet('#shWalletWrap', '#shWallet', !!meId && shForm.payer === meId, shForm.wallet, (id) => { shForm.wallet = id; renderSharedForm(); });
   renderShareRows();
 }
 function renderShareRows() {
@@ -2374,6 +2449,9 @@ async function saveShared() {
   $('#btnSaveShared').disabled = true;
   try {
     await window.Cloud.saveItem(book.id, item);
+    const meId = myMemberId(book);
+    if (meId && item.payer === meId) syncLinkedTx(book, item, shForm.wallet, shares[meId] || 0, '共同支出', item.title || '共同支出');
+    else removeLinkedTx(item.id);
     closeDialog('dlgShared');
     toast(shForm.id ? '已更新' : '已記錄 ✓');
   } catch (e) { console.warn(e); toast('儲存失敗，請再試一次'); }
@@ -2382,6 +2460,7 @@ async function saveShared() {
 async function deleteShared() {
   if (!shForm.id || !confirm('刪除這筆共同支出？')) return;
   await window.Cloud.deleteItem(currentBookId, shForm.id);
+  removeLinkedTx(shForm.id);
   closeDialog('dlgShared');
   toast('已刪除');
 }
