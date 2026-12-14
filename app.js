@@ -1794,8 +1794,8 @@ function renderBookDetail(root, book) {
       ${!hasItems ? `<div class="empty" style="padding:12px 0 4px"><p>還沒有記錄</p></div>` : sugg.length === 0 ? `<div class="all-clear">大家都結清了 ✓</div>` : sugg.map((s, i) => `
         <div class="settle-row">
           ${avatarHtml(book, s.from)}
-          <div class="settle-txt"><b>${escapeHtml(memberName(book, s.from))}</b> 給 <b>${escapeHtml(memberName(book, s.to))}</b><span class="amt">$${fmt2(s.amount)}</span></div>
-          <button class="mini-btn" data-settle="${i}">已付清</button>
+          <div class="settle-txt"><b>${escapeHtml(memberName(book, s.from))}</b> 給 <b>${escapeHtml(memberName(book, s.to))}</b><span class="amt">$${fmt2(s.amount)}</span><br/><span class="pill pink">待付款</span></div>
+          <button class="mini-btn ghost" data-settle="${i}">${s.to === me ? '我收到了' : s.from === me ? '我付了' : '記為已付'}</button>
         </div>`).join('')}
     </div>
     <div class="card" style="margin:0 14px 12px">
@@ -1831,7 +1831,7 @@ function renderBookDetail(root, book) {
     root.querySelectorAll('[data-settle]').forEach(btn => {
       btn.onclick = async () => {
         const s = sugg[+btn.dataset.settle];
-        if (!confirm(`確認 ${memberName(book, s.from)} 已經付給 ${memberName(book, s.to)} $${fmt2(s.amount)}？`)) return;
+        if (!confirm(`確定 ${memberName(book, s.from)} 已經把 $${fmt2(s.amount)} 給 ${memberName(book, s.to)} 了嗎？\n\n確定後會記一筆還款，這筆就算結清。`)) return;
         await window.Cloud.saveItem(book.id, { id: uid(), kind: 'settle', from: s.from, to: s.to, amount: s.amount, date: todayISO(), createdAt: Date.now(), createdBy: cloudUser.uid });
         toast('已記錄還款');
       };

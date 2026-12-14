@@ -474,6 +474,8 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .settle-txt b { font-weight: 700; }
 .settle-txt .amt { font-family: var(--font-round); font-weight: 700; color: var(--blue-deep); margin-left: 4px; }
 .mini-btn { padding: 7px 13px; border-radius: var(--r-pill); background: var(--blue); color: #fff; font-size: 12.5px; font-weight: 700; flex-shrink: 0; }
+.mini-btn.ghost { background: #fff; color: var(--blue-deep); box-shadow: inset 0 0 0 1.5px var(--blue); }
+.settle-txt .pill { margin-top: 4px; }
 .all-clear { text-align: center; padding: 14px 0 6px; color: var(--inc); font-weight: 700; font-size: 14px; }
 
 .chip-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 16px 10px; }
