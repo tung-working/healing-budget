@@ -82,15 +82,24 @@ onAuthStateChanged(auth, (user) => {
     const books = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     const ids = new Set(books.map(b => b.id));
     bookUnsubs.forEach((f, id) => { if (!ids.has(id)) { f(); bookUnsubs.delete(id); } });
-    books.forEach(b => {
-      if (bookUnsubs.has(b.id)) return;
-      bookUnsubs.set(b.id, onSnapshot(collection(db, 'books', b.id, 'items'), (s2) => {
-        window.App.onBookItems(b.id, s2.docs.map(x => x.data()));
-      }, (e) => console.warn('items', e)));
-    });
+    books.forEach(b => { if (!bookUnsubs.has(b.id)) listenItems(b.id, 0); });
     window.App.onBooks(books);
   }, (e) => console.warn('books', e)));
 });
+
+// 帳本明細監聽。剛建立 / 剛加入時，伺服器可能還沒確認成員身分 → 權限被擋，
+// 監聽會直接死掉，所以被擋就隔一下重新掛（最多重試 8 次）。
+function listenItems(bookId, tries) {
+  const myUid = uid;
+  bookUnsubs.set(bookId, onSnapshot(collection(db, 'books', bookId, 'items'), (s2) => {
+    window.App.onBookItems(bookId, s2.docs.map(x => x.data()));
+  }, (e) => {
+    if (e.code !== 'permission-denied' || tries >= 8) { console.warn('items', e); return; }
+    setTimeout(() => {
+      if (uid === myUid && bookUnsubs.has(bookId)) listenItems(bookId, tries + 1);
+    }, 600 * (tries + 1));
+  }));
+}
 
 getRedirectResult(auth).catch((e) => window.App.onAuthError(e));
 
