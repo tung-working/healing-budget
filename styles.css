@@ -142,7 +142,8 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .budget-bar .fill.danger { background: var(--exp); }
 
 /* 快速按鈕 */
-.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.quick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.quick-btn.loan .ico { background: var(--exp-soft); font-size: 18px; }
 .quick-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; }
 .quick-btn .ico { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 20px; font-weight: 700; }
 .quick-btn:active .ico { transform: scale(.94); }
@@ -555,3 +556,13 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .pin-btn { flex-shrink: 0; width: 30px; height: 30px; border-radius: 9px; font-size: 16px; color: #C9CED6; background: var(--hover); }
 .pin-btn.on { color: #E8B33A; background: #FFF6DD; }
 #accountsList .acct-row.on { margin: 0 -8px; padding: 10px 8px; }
+
+/* 共同帳本：分類統計 */
+.cat-bar { padding: 8px 0; }
+.cat-bar-top { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.cat-bar-top span:last-child { font-family: var(--font-round); font-weight: 700; }
+.cat-bar-top small { margin-left: 6px; font-size: 11.5px; color: var(--ink-mute); font-weight: 600; }
+.cat-bar-track { height: 8px; border-radius: 99px; background: var(--hover); overflow: hidden; }
+.cat-bar-track i { display: block; height: 100%; border-radius: 99px; background: var(--blue); }
+.book-tabs button { font-size: 13.5px; }
+.tx-meta .pill { padding: 1px 7px; font-size: 11px; }

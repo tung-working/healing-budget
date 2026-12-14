@@ -26,9 +26,11 @@ service cloud.firestore {
       }
       allow get: if signedIn();
       allow list: if signedIn() && request.auth.uid in resource.data.memberUids;
+      // 建帳本：自己一定是成員；可以從舊帳本把其他人一起帶進來（上限 50 人）
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.memberUids == [request.auth.uid];
+        && request.auth.uid in request.resource.data.memberUids
+        && request.resource.data.memberUids.size() <= 50;
       allow update: if (isMember() && request.resource.data.ownerUid == resource.data.ownerUid) || joiningSelf();
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
 
