@@ -623,7 +623,34 @@ function txAll() {
 // ============================================
 // === 首頁 render
 // ============================================
+const HOME_PARTS = [
+  { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'loans', name: '借貸' },
+{ k: 'recent', name: '最近交易' },
+];
+function applyHomeParts() {
+  const off = state.homeHidden || [];
+  $$('[data-home]').forEach(el => { el.hidden = off.includes(el.dataset.home); });
+}
+function renderHomeToggles() {
+  const el = $('#homeToggles');
+  if (!el) return;
+  const off = state.homeHidden || [];
+  el.innerHTML = HOME_PARTS.map(p => `<label class="profile-row" style="cursor:pointer">
+      <div class="name">${p.name}</div>
+      <input type="checkbox" class="switch" data-part="${p.k}" ${off.includes(p.k) ? '' : 'checked'} />
+    </label>`).join('');
+  el.querySelectorAll('[data-part]').forEach(cb => {
+    cb.onchange = () => {
+      const set = new Set(state.homeHidden || []);
+      cb.checked ? set.delete(cb.dataset.part) : set.add(cb.dataset.part);
+      state.homeHidden = [...set];
+      saveData();
+      applyHomeParts();
+    };
+  });
+}
 function renderHome() {
+  applyHomeParts();
   renderHomeLoans();
   // 錢包 chips
   renderHomeWalletChips();
@@ -980,6 +1007,7 @@ function renderProfile() {
   refreshBackupStatus();
   renderWalletEditor('#walletEdit');
   renderAccountEditor('#acctEdit');
+  renderHomeToggles();
   renderTagEditor();
   $('#budgetSummary').textContent = state.monthlyBudget > 0
     ? `每月 $${fmt(state.monthlyBudget)}`

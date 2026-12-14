@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=19" />
+<link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
 
@@ -45,7 +45,7 @@
     </div>
 
     <div class="home-grid">
-      <div class="card">
+      <div class="card" data-home="today">
         <div class="today-row">
           <div class="today-cell income">
             <div class="lbl">今日收入</div>
@@ -58,7 +58,7 @@
         </div>
       </div>
 
-      <div class="card month-card" id="monthCardClickable">
+      <div class="card month-card" id="monthCardClickable" data-home="month">
         <div class="card-head">
           <div class="card-title">本月總覽<small id="monthRange"></small></div>
           <span class="month-arrow">›</span>
@@ -74,7 +74,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-home="loans">
         <div class="card-head loan-head" id="loanHead">
           <div class="card-title">借貸 <span class="loan-caret" id="loanCaret">▾</span></div>
           <span class="loan-head-sum" id="loanHeadSum"></span>
@@ -83,7 +83,7 @@
         <div id="homeLoans"></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-home="quick">
         <div class="quick-grid">
           <button class="quick-btn income" data-quick="income"><span class="ico">＋</span><span class="lbl">收入</span></button>
           <button class="quick-btn expense" data-quick="expense"><span class="ico">－</span><span class="lbl">支出</span></button>
@@ -92,7 +92,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-home="recent">
         <div class="card-head">
           <div class="card-title">最近交易</div>
           <span class="card-link" id="goAllRecords">查看全部 ›</span>
@@ -198,6 +198,9 @@
 
     <div class="section-title">分類</div>
     <div class="profile-card" id="tagEdit"></div>
+
+    <div class="section-title">首頁要顯示什麼</div>
+    <div class="profile-card" id="homeToggles"></div>
 
     <div class="section-title">更多</div>
     <div class="profile-card">
@@ -752,8 +755,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=19"></script>
-<script type="module" src="cloud.js?v=19"></script>
+<script src="app.js?v=20"></script>
+<script type="module" src="cloud.js?v=20"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
