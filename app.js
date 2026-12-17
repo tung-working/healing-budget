@@ -2099,20 +2099,6 @@ function bindEvents() {
   }
 })();
 
-// === 啟動 ===
-bindEvents();
-bindSharedEvents();
-bindAuthEvents();
-captureJoinLink();
-captureMigrateLink();
-if (localStorage.getItem(MODE_KEY) === 'cloud') {
-  // 上次是登入狀態：先用快取畫面，等 cloud.js 確認登入
-  const last = localStorage.getItem('hb-last-uid');
-  const cached = last && localStorage.getItem('hb-cloud-' + last);
-  if (cached) { try { state = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...JSON.parse(cached) }; } catch {} }
-}
-switchView(START_VIEW);
-setTimeout(() => { if (!window.Cloud && localStorage.getItem(MODE_KEY) !== 'local' && !cloudUser) showAuth(); }, 6000);
 
 // ============================================
 // === 登入 / 雲端模式
@@ -3564,3 +3550,19 @@ function renderCardStats() {
   el.querySelectorAll('[data-cd]').forEach(r => { r.onclick = () => { cardStatOpen = cardStatOpen === r.dataset.cd ? null : r.dataset.cd; renderCardStats(); }; });
   el.querySelectorAll('.cs-items .tx-item').forEach(it => { it.onclick = () => { const tx = state.transactions.find(t => t.id === it.dataset.id); if (tx) openEntryDialog(tx); }; });
 }
+
+// 啟動放在檔案最後：所有 const（ACCT_BRANDS、round2…）都準備好才開始畫畫面
+// === 啟動 ===
+bindEvents();
+bindSharedEvents();
+bindAuthEvents();
+captureJoinLink();
+captureMigrateLink();
+if (localStorage.getItem(MODE_KEY) === 'cloud') {
+  // 上次是登入狀態：先用快取畫面，等 cloud.js 確認登入
+  const last = localStorage.getItem('hb-last-uid');
+  const cached = last && localStorage.getItem('hb-cloud-' + last);
+  if (cached) { try { state = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...JSON.parse(cached) }; } catch {} }
+}
+switchView(START_VIEW);
+setTimeout(() => { if (!window.Cloud && localStorage.getItem(MODE_KEY) !== 'local' && !cloudUser) showAuth(); }, 6000);
