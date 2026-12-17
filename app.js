@@ -105,8 +105,13 @@ function ensureAccounts() {
 }
 function accountBalance(a) {
   let b = Number(a.opening) || 0;
-  state.transactions.forEach(t => { if (t.account === a.id) b += t.type === 'income' ? t.amount : -t.amount; });
+  const today = todayISO();
+  state.transactions.forEach(t => { if (t.account === a.id && t.date <= today) b += t.type === 'income' ? t.amount : -t.amount; });
   return Math.round(b * 100) / 100;
+}
+function accountPending(a) {
+  const today = todayISO();
+  return round2(state.transactions.filter(t => t.account === a.id && t.date > today && t.type === 'expense').reduce((s, t) => s + t.amount, 0));
 }
 const LAST_ACCT_KEY = 'hb-last-account';
 function defaultAccount() {
@@ -740,7 +745,7 @@ function renderHome() {
   }
 
   // 最近交易（前 5 筆，依錢包篩選）
-  const recent = txAll().slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 5);
+  const recent = txAll().filter(t => t.date <= todayISO()).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 5);
   const list = $('#recentList');
   if (recent.length === 0) {
     list.innerHTML = `<div class="empty">
@@ -949,6 +954,7 @@ function renderAccountsView() {
     openTransferDialog({ to: a.id, amount: round2(-accountBalance(a)) });
   }; });
   $$('#acctList .acct-row').forEach(r => { r.onclick = () => { acctViewSel = acctViewSel === r.dataset.a ? null : r.dataset.a; renderAccountsView(); }; });
+  renderInstallments();
   // 點某個帳戶 → 下面列它的記錄
   const sel = state.accounts.find(a => a.id === acctViewSel);
   const wrap = $('#acctTxWrap');
@@ -2112,6 +2118,8 @@ function bindEvents() {
   // 轉帳
   $('#btnSaveTransfer').onclick = saveTransfer;
   $('#btnStSave').onclick = saveSettle;
+  $('#btnInstSave').onclick = saveInst;
+  $('#btnInstDelete').onclick = deleteInst;
   $('#btnAcctDone').onclick = () => {
     closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); if (currentView === 'accounts') renderAccountsView(); };
   $$('#trKind button').forEach(b => { b.onclick = () => { trKind = b.dataset.k; fillTransferOptions(); }; });
@@ -2326,6 +2334,7 @@ function rerender() {
   else if (currentView === 'budget') renderBudget();
   else if (currentView === 'profile') renderProfile();
   else if (currentView === 'shared') renderShared();
+  else if (currentView === 'accounts') renderAccountsView();
 }
 
 // ============================================
@@ -3532,9 +3541,104 @@ function openIconPicker() {
 function fmtShort(v) { v = Math.round(v); return v >= 100000 ? Math.round(v / 1000) + 'k' : v >= 10000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmt(v); }
 
 // 信用卡副標：剩餘額度＋幾號繳／幾天後要繳
+// === 信用卡分期：一次產生每月一筆（記在那張卡），未到的期數算「分期未入帳」===
+function instPlans() {
+  const g = {};
+  state.transactions.forEach(t => { if (t.inst) (g[t.inst.g] = g[t.inst.g] || []).push(t); });
+  return Object.entries(g).map(([id, list]) => {
+    list.sort((x, y) => x.inst.i - y.inst.i);
+    const today = todayISO();
+    const posted = list.filter(t => t.date <= today);
+    return { id, list, name: list[0].inst.name, account: list[0].account, n: list[0].inst.n, total: list[0].inst.total, per: list[0].amount,
+      done: posted.length, left: round2(list.filter(t => t.date > today).reduce((s, t) => s + t.amount, 0)) };
+  }).sort((a, b) => (b.left > 0) - (a.left > 0) || b.list[0].date.localeCompare(a.list[0].date));
+}
+function renderInstallments() {
+  let el = $('#instWrap');
+  if (!el) { el = document.createElement('div'); el.id = 'instWrap'; $('#acctTxWrap').before(el); }
+  const cards = state.accounts.filter(a => a.type === 'card');
+  if (!cards.length) { el.innerHTML = ''; return; }
+  const plans = instPlans(), hide = state.hideBalance;
+  el.innerHTML = `<div class="card" style="margin:0 16px 12px">
+    <div class="card-head"><div class="card-title">信用卡分期</div><button class="mini-btn ghost" id="btnAddInst">＋ 新增分期</button></div>
+    ${plans.length ? plans.map(p => {
+      const a = state.accounts.find(x => x.id === p.account);
+      return `<div class="inst-row ${p.left ? '' : 'done'}" data-inst="${p.id}">
+        ${a ? acctIconHtml(a, 30) : ''}
+        <span class="inst-nm">${escapeHtml(p.name)}<small>${a ? escapeHtml(a.name) + '・' : ''}每期 $${fmt(p.per)}・第 ${p.done}/${p.n} 期</small>
+          <i class="inst-bar"><i style="width:${Math.round(p.done / p.n * 100)}%"></i></i></span>
+        <b>${p.left ? (hide ? '✱✱✱' : '$' + fmt(p.left)) + '<small>未入帳</small>' : '<small>已完成</small>'}</b>
+      </div>`;
+    }).join('') : '<div class="bs-empty">尚無分期</div>'}
+  </div>`;
+  $('#btnAddInst').onclick = () => openInstForm();
+  el.querySelectorAll('[data-inst]').forEach(r => { r.onclick = () => openInstForm(r.dataset.inst); });
+}
+let instForm = null;
+function openInstForm(planId = null) {
+  const cards = state.accounts.filter(a => a.type === 'card');
+  const p = planId ? instPlans().find(x => x.id === planId) : null;
+  instForm = { id: planId, card: p ? p.account : (cards[0] || {}).id, tag: p ? p.list[0].tag : '購物' };
+  $('#instTitle').textContent = p ? '分期明細' : '新增分期';
+  $('#instName').value = p ? p.name : '';
+  $('#instTotal').value = p ? p.total : '';
+  $('#instN').value = p ? p.n : 12;
+  $('#instDate').value = p ? p.list[0].date : todayISO();
+  ['#instName', '#instTotal', '#instN', '#instDate'].forEach(q => { $(q).disabled = !!p; });
+  $('#btnInstSave').hidden = !!p;
+  $('#btnInstDelete').hidden = !p;
+  const drawCards = () => {
+    $('#instCards').innerHTML = cards.map(a => `<button class="wallet-chip with-ico ${a.id === instForm.card ? 'active' : ''}" data-ic="${a.id}" ${p ? 'disabled' : ''}>${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
+    $$('#instCards [data-ic]').forEach(b => { b.onclick = () => { instForm.card = b.dataset.ic; drawCards(); }; });
+  };
+  drawCards();
+  const tags = tagsFor('expense');
+  $('#instTag').innerHTML = (tags.includes(instForm.tag) ? tags : [instForm.tag, ...tags]).map(t => `<option ${t === instForm.tag ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+  $('#instTag').disabled = !!p;
+  $('#instList').innerHTML = p ? `<div class="tx-card">${p.list.map(t => txItemHtml(t)).join('')}</div>` : '';
+  const upd = () => {
+    const tot = parseFloat($('#instTotal').value) || 0, n = parseInt($('#instN').value) || 0;
+    $('#instPer').textContent = tot > 0 && n > 0 ? `每期約 $${fmt(Math.floor(tot / n))}` : '';
+  };
+  $('#instTotal').oninput = $('#instN').oninput = upd; upd();
+  openDialog('dlgInst');
+}
+function addMonthsISO(iso, k) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const last = new Date(y, m - 1 + k + 1, 0).getDate();
+  const dt = new Date(y, m - 1 + k, Math.min(d, last));
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+function saveInst() {
+  const name = $('#instName').value.trim();
+  const total = parseFloat($('#instTotal').value);
+  const n = parseInt($('#instN').value);
+  const start = $('#instDate').value || todayISO();
+  if (!instForm.card) { toast('請先新增信用卡帳戶'); return; }
+  if (!name) { toast('請輸入品項'); return; }
+  if (!total || total <= 0) { toast('請輸入總額'); return; }
+  if (!n || n < 2 || n > 60) { toast('期數 2–60'); return; }
+  const tag = $('#instTag').value || '購物';
+  const per = Math.floor(total / n), first = round2(total - per * (n - 1));   // 零頭放第一期（銀行通常這樣算）
+  const g = uid();
+  const wal = (state.wallets.find(w => w.id === currentWallet) || state.wallets[0] || {}).id || '';
+  for (let i = 0; i < n; i++) {
+    state.transactions.push({ id: g + '_' + i, wallet: wal, account: instForm.card, type: 'expense', amount: i === 0 ? first : per, tag,
+      note: `${name}（${i + 1}/${n}）`.slice(0, 50), date: addMonthsISO(start, i), inst: { g, i, n, name, total } });
+  }
+  saveData(); closeDialog('dlgInst'); toast('已新增分期'); rerender();
+}
+function deleteInst() {
+  if (!instForm || !instForm.id) return;
+  if (!confirm('刪除這組分期（含已入帳的期數）？')) return;
+  state.transactions = state.transactions.filter(t => !(t.inst && t.inst.g === instForm.id));
+  saveData(); closeDialog('dlgInst'); toast('已刪除'); rerender();
+}
 function cardSub(a, bal, hide) {
   const parts = [];
-  if (a.limit) parts.push('剩餘額度 ' + (hide ? '✱✱✱' : '$' + fmt(a.limit + Math.min(0, bal))));
+  const pend = accountPending(a);
+  if (a.limit) parts.push('剩餘額度 ' + (hide ? '✱✱✱' : '$' + fmt(a.limit + Math.min(0, bal) - pend)));
+  if (pend) parts.push('分期未入帳 ' + (hide ? '✱✱✱' : '$' + fmt(pend)));
   if (a.dueDay) {
     const now = new Date();
     let due = new Date(now.getFullYear(), now.getMonth(), a.dueDay);
@@ -3554,7 +3658,10 @@ function renderBalanceSheet() {
   const assets = [], debts = [];
   state.accounts.forEach(a => {
     const b = round2(accountBalance(a));
-    if (a.type === 'card') { if (b < 0) debts.push({ ico: acctIconHtml(a, 26), name: a.name, sub: '信用卡還沒繳', amt: -b }); }
+    if (a.type === 'card') {
+      const pend = accountPending(a), owe = Math.max(0, -b);
+      if (owe + pend > 0) debts.push({ ico: acctIconHtml(a, 26), name: a.name, sub: [owe ? '未繳 $' + fmt(owe) : '', pend ? '分期未入帳 $' + fmt(pend) : ''].filter(Boolean).join('・'), amt: round2(owe + pend) });
+    }
     else if (b !== 0) assets.push({ ico: acctIconHtml(a, 26), name: a.name, sub: b < 0 ? '餘額變負數，可能還沒填初始金額' : '', amt: b, acct: a.id });
   });
   allLoans().filter(l => !loanIsClosed(l)).forEach(l => {
@@ -3573,7 +3680,7 @@ function renderBalanceSheet() {
       <div class="bs-col"><div class="bs-h inc"><span>資產</span><b>${money(A)}</b></div>${list(assets, '還沒有資產')}</div>
       <div class="bs-col"><div class="bs-h exp"><span>負債</span><b>${money(D)}</b></div>${list(debts, '沒有負債 👍')}</div>
     </div>
-    <div class="bs-note">負債只算「信用卡還沒繳」和「跟別人借的錢」，一般花費不算。</div>`;
+    <div class="bs-note">負債：信用卡未繳、分期未入帳、借入。</div>`;
   el.querySelectorAll('[data-fix]').forEach(r => { r.onclick = () => openAcctForm(state.accounts.find(a => a.id === r.dataset.fix), null); });
 }
 
