@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=41" />
+<link rel="stylesheet" href="styles.css?v=42" />
 </head>
 <body>
 
@@ -475,11 +475,11 @@
       <!-- 總覽 -->
       <div class="loan-summary">
         <div class="loan-sum-card lend">
-          <div class="lbl">借出去</div>
+          <div class="lbl">借出</div>
           <div class="val">$<span id="totalLent">0</span></div>
         </div>
         <div class="loan-sum-card borrow">
-          <div class="lbl">借進來</div>
+          <div class="lbl">借入</div>
           <div class="val">$<span id="totalBorrowed">0</span></div>
         </div>
       </div>
@@ -515,8 +515,8 @@
     <div class="dialog-body">
       <!-- 借出 / 借入 toggle -->
       <div class="io-toggle">
-        <button id="ldLend" class="active income" data-direction="lend">📤 借給別人</button>
-        <button id="ldBorrow" class="expense" data-direction="borrow">📥 跟別人借</button>
+        <button id="ldLend" class="active income" data-direction="lend">📤 借出</button>
+        <button id="ldBorrow" class="expense" data-direction="borrow">📥 借入</button>
       </div>
 
       <div class="form-row">
@@ -609,7 +609,7 @@
     </div>
     <div class="dialog-body">
       <div class="st-amt" id="stAmt"></div>
-      <div class="form-label" id="stAcctLbl">錢進到哪個帳戶</div>
+      <div class="form-label" id="stAcctLbl">存入帳戶</div>
       <div class="wallet-chips st-accts" id="stAccts"></div>
       <button class="btn-primary" id="btnStSave">確定</button>
     </div>
@@ -627,10 +627,10 @@
     <div class="dialog-body">
       <div class="seg" id="trKind" style="display:none"><button data-k="account" class="active"></button><button data-k="wallet"></button></div>
       <div id="trCards"></div>
-      <div class="form-label">錢從哪裡出去</div>
+      <div class="form-label">轉出帳戶</div>
       <div class="form-row"><select id="trFrom"></select></div>
       <div class="tr-arrow">↓</div>
-      <div class="form-label">轉到哪裡（繳卡費就選那張卡）</div>
+      <div class="form-label">轉入帳戶</div>
       <div class="form-row"><select id="trTo"></select></div>
       <div class="form-label">金額</div>
       <div class="form-row">
@@ -897,8 +897,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=41"></script>
-<script type="module" src="cloud.js?v=41"></script>
+<script src="app.js?v=42"></script>
+<script type="module" src="cloud.js?v=42"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

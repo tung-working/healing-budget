@@ -242,7 +242,7 @@ function openLoanMerge(id, cands) {
   const box = $('#loanMergeList');
   box.innerHTML = cands.map(l => `<button class="fund-opt" data-m="${l.id}">
       <b>${escapeHtml(l.counterparty)}　$${fmt(l.totalAmount)}</b>
-      <small>${l.date} · ${l.direction === 'lend' ? '借出去' : '借進來'} · 已還 $${fmt(loanPaid(l))}（${(l.repayments || []).length} 筆）${l.note ? ' · ' + escapeHtml(l.note) : ''}</small>
+      <small>${l.date} · ${l.direction === 'lend' ? '借出' : '借入'} · 已還 $${fmt(loanPaid(l))}（${(l.repayments || []).length} 筆）${l.note ? ' · ' + escapeHtml(l.note) : ''}</small>
     </button>`).join('') + `<button class="btn-secondary" id="btnMergeNo" style="margin:4px 0 0;width:100%">沒有，不用合併</button>`;
   box.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => mergeLocalLoan(id, b.dataset.m); });
   $('#btnMergeNo').onclick = () => closeDialog('dlgLoanMerge');
@@ -371,7 +371,7 @@ function renderLoansDialog() {
     const total = l.totalAmount;
     const pct = loanProgress(l);
     const remain = loanRemaining(l);
-    const dirLbl = l.direction === 'lend' ? '借出去' : '借進來';
+    const dirLbl = l.direction === 'lend' ? '借出' : '借入';
     const dirCls = l.direction;
     const cardCls = loanIsClosed(l) ? 'loan-card closed' : 'loan-card';
     return `<div class="${cardCls}" data-loan-id="${l.id}">
@@ -483,7 +483,7 @@ function renderLoanDetail() {
   const total = l.totalAmount;
   const pct = loanProgress(l);
   const remain = loanRemaining(l);
-  const dirLbl = l.direction === 'lend' ? `借給 ${l.counterparty}` : `跟 ${l.counterparty} 借`;
+  const dirLbl = l.direction === 'lend' ? `借出・${l.counterparty}` : `借入・${l.counterparty}`;
   const dirCls = l.direction;
   const closed = loanIsClosed(l);
   $('#loanDetailTitle').textContent = closed ? '借貸明細（已結清）' : '借貸明細';
@@ -547,7 +547,7 @@ function openAddRepayment(rep = null) {
   editingRepayId = rep && rep.id ? rep.id : null;
   const remain = loanRemaining(l);
   $('#repayTitle').textContent = editingRepayId ? '編輯還款' : `為「${l.counterparty}」加一筆還款`;
-  $('#repayHint').textContent = editingRepayId ? '' : `目前還剩 $${fmt(remain)} 未還。可以填部分還款金額。`;
+  $('#repayHint').textContent = editingRepayId ? '' : `未還餘額 $${fmt(remain)}`;
   $('#rpAmount').value = editingRepayId ? rep.amount : '';
   $('#rpDate').value = editingRepayId ? rep.date : todayISO();
   $('#rpNote').value = editingRepayId ? (rep.note || '') : '';
@@ -685,9 +685,9 @@ function renderHome() {
   let heroLbl, heroVal;
   if (wSel) {
     if (walletBudget(wSel)) { heroLbl = `${wSel.name} · 本月還剩`; heroVal = walletBalance(wSel); }
-    else { heroLbl = `${wSel.name} · 本月花了`; heroVal = walletSpent(wSel); }
+    else { heroLbl = `${wSel.name} · 本月支出`; heroVal = walletSpent(wSel); }
   } else if (totalBudget) { heroLbl = '本月預算還剩'; heroVal = round2(totalBudget - monthSpent); }
-  else { heroLbl = '現有的錢（帳戶合計）'; heroVal = accountsMoney(); }
+  else { heroLbl = '帳戶總額'; heroVal = accountsMoney(); }
   $('#balanceLbl').textContent = heroLbl;
 
   // 今日
@@ -772,7 +772,7 @@ function txItemHtml(t, opts = {}) {
       <div class="tx-meta">${md} · ${escapeHtml(t.tag)}${walletPart}</div>
     </div>
     ${t.link && typeof t.link.share === 'number' && t.link.share !== t.amount
-      ? `<div class="tx-amount ${t.type}">${sign}$${fmt(t.link.share)}<small class="tx-paid">${t.link.owed ? '別人先付' : '先付 $' + fmt(t.amount)}</small></div>`
+      ? `<div class="tx-amount ${t.type}">${sign}$${fmt(t.link.share)}<small class="tx-paid">${t.link.owed ? '他人代墊' : '代墊 $' + fmt(t.amount)}</small></div>`
       : `<div class="tx-amount ${t.type}">${sign}$${fmt(t.amount)}</div>`}
   </div>`;
 }
@@ -922,7 +922,7 @@ function renderAccountsView() {
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.6M6.6 7.6C4.4 9.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   $('#acctHero').innerHTML = `
-    <div><small>現有的錢</small><b>${money(have)}</b></div>
+    <div><small>帳戶總額</small><b>${money(have)}</b></div>
     <div><small>信用卡未繳</small><b class="${owe ? 'exp' : ''}">${money(owe)}</b></div>`;
   const rowHtml = ({ a, b }) => {
     const t = wType(a);
@@ -1313,7 +1313,7 @@ function renderEntryWalletChips() {
   const wrap = $('#entryWalletChips');
   wrap.innerHTML = '';
   ensureAccounts();
-  $('#entryAcctLabel').textContent = entryType === 'income' ? '存入哪裡' : '付款方式';
+  $('#entryAcctLabel').textContent = entryType === 'income' ? '存入帳戶' : '付款帳戶';
   // 收入不算進錢包，記收入時不用選錢包
   $('#entryWalletLabel').hidden = wrap.hidden = entryType === 'income';
   const aw = $('#entryAcctChips');
@@ -1824,7 +1824,7 @@ function openTransferDialog(opt = {}) {
   fillTransferOptions();
   // 有欠款的信用卡：一鍵帶入
   const owe = state.accounts.filter(a => a.type === 'card' && accountBalance(a) < 0);
-  $('#trCards').innerHTML = owe.length ? `<div class="form-label">要繳卡費？點一下自動帶入</div><div class="wallet-chips tr-cards">${owe.map(a => `<button class="wallet-chip with-ico" data-tc="${a.id}">${acctIconHtml(a, 18)} 繳 ${escapeHtml(a.name)} $${fmt(round2(-accountBalance(a)))}</button>`).join('')}</div>` : '';
+  $('#trCards').innerHTML = owe.length ? `<div class="form-label">待繳信用卡</div><div class="wallet-chips tr-cards">${owe.map(a => `<button class="wallet-chip with-ico" data-tc="${a.id}">${acctIconHtml(a, 18)} ${escapeHtml(a.name)} $${fmt(round2(-accountBalance(a)))}</button>`).join('')}</div>` : '';
   $$('#trCards [data-tc]').forEach(b => { b.onclick = () => {
     const a = state.accounts.find(x => x.id === b.dataset.tc);
     $('#trTo').value = a.id; $('#trAmount').value = round2(-accountBalance(a));
@@ -2491,7 +2491,7 @@ function renderShared() {
         const v = bal[me];
         side = Math.abs(v) < 0.005
           ? `<div class="amt" style="color:var(--ink-mute)">已結清</div><small>總花費 $${fmt2(bookTotal(b))}</small>`
-          : `<div class="amt ${v > 0 ? 'pos' : 'neg'}">$${fmt2(v)}</div><small>${v > 0 ? '你應收' : '你應付'}</small>`;
+          : `<div class="amt ${v > 0 ? 'pos' : 'neg'}">$${fmt2(v)}</div><small>${v > 0 ? '應收' : '應付'}</small>`;
       }
       return `<div class="book-card" data-book="${b.id}">
         <div class="book-ico">${iconHtml(null, b.emoji || '🏠')}</div>
@@ -2527,12 +2527,12 @@ function renderBookDetail(root, book) {
   const total = bookTotal(book);
   const hasItems = items.length > 0;
 
-  let mine = `<div class="mine" id="btnPickMe">點這裡選「我是誰」，就能看到你應收 / 應付多少 ›</div>`;
+  let mine = `<div class="mine" id="btnPickMe">設定本人身分 ›</div>`;
   if (me && bal[me] !== undefined && !hasItems) {
     mine = `<div class="mine" style="cursor:default">還沒有共同支出，記第一筆吧</div>`;
   } else if (me && bal[me] !== undefined) {
     const v = bal[me];
-    mine = `<div class="mine" id="btnGoSettle">${Math.abs(v) < 0.005 ? '你目前已經結清' : v > 0 ? `你應收 <b>$${fmt2(v)}</b>` : `你應付 <b>$${fmt2(v)}</b>`} ›</div>`;
+    mine = `<div class="mine" id="btnGoSettle">${Math.abs(v) < 0.005 ? '已結清' : v > 0 ? `應收 <b>$${fmt2(v)}</b>` : `應付 <b>$${fmt2(v)}</b>`} ›</div>`;
   }
 
   let html = `<div class="page-head">
@@ -2637,8 +2637,8 @@ function renderBookDetail(root, book) {
           if (it.payer === FUND) right = `<div class="tx-amount neutral"><small>公基金付</small>$${fmt2(it.amount)}</div>`;
           else
           right = Math.abs(net) < 0.005
-            ? `<div class="tx-amount neutral"><small>${it.payer === me ? '只有你的份' : '沒有你的份'}</small></div>`
-            : `<div class="tx-amount ${net > 0 ? 'income' : 'expense'}"><small>${net > 0 ? '你應收' : '你應付'}</small>$${fmt2(net)}</div>`;
+            ? `<div class="tx-amount neutral"><small>${it.payer === me ? '僅本人分攤' : '無分攤'}</small></div>`
+            : `<div class="tx-amount ${net > 0 ? 'income' : 'expense'}"><small>${net > 0 ? '應收' : '應付'}</small>$${fmt2(net)}</div>`;
         }
         html += `<div class="tx-item" data-item="${it.id}">
           ${avatarHtml(book, it.payer)}
@@ -2660,7 +2660,7 @@ function renderBookDetail(root, book) {
         <div class="settle-row">
           ${avatarHtml(book, s.from)}
           <div class="settle-txt"><b>${escapeHtml(memberName(book, s.from))}</b> 給 <b>${escapeHtml(memberName(book, s.to))}</b><span class="amt">$${fmt2(s.amount)}</span><br/><span class="pill pink">待付款</span></div>
-          <button class="mini-btn ghost" data-settle="${i}">${s.to === me ? '我收到了' : s.from === me ? '我付了' : '記為已付'}</button>
+          <button class="mini-btn ghost" data-settle="${i}">${s.to === me ? '已收款' : s.from === me ? '已付款' : '標記已付'}</button>
         </div>`).join('')}
     </div>
     <div class="card" style="margin:0 14px 12px">
@@ -2686,7 +2686,7 @@ function renderBookDetail(root, book) {
             ${avatarHtml(book, it.from)}
             <div class="tx-body">
               <div class="tx-title">${escapeHtml(memberName(book, it.from))} → ${escapeHtml(memberName(book, it.to))}</div>
-              <div class="tx-meta">${it.date.slice(5).replace('-', '/')} · 點一下可刪除</div>
+              <div class="tx-meta">${it.date.slice(5).replace('-', '/')}</div>
             </div>
             <div class="tx-amount neutral">$${fmt2(it.amount)}</div>
           </div>`).join('')}</div>
@@ -2780,9 +2780,9 @@ function openSettle(book, s, me) {
   const def = accts.find(a => a.type === 'cash') || accts[0];
   stForm = { book, s, me, acct: def ? def.id : '' };
   const inMe = s.to === me;
-  $('#stTitle').textContent = inMe ? `${memberName(book, s.from)} 還我錢` : `我還 ${memberName(book, s.to)} 錢`;
+  $('#stTitle').textContent = inMe ? `收款・${memberName(book, s.from)}` : `付款・${memberName(book, s.to)}`;
   $('#stAmt').textContent = '$' + fmt2(s.amount);
-  $('#stAcctLbl').textContent = inMe ? '錢進到哪個帳戶' : '從哪個帳戶付';
+  $('#stAcctLbl').textContent = inMe ? '存入帳戶' : '付款帳戶';
   const draw = () => {
     $('#stAccts').innerHTML = accts.map(a => `<button class="wallet-chip with-ico ${a.id === stForm.acct ? 'active' : ''}" data-st="${a.id}">${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
     $$('#stAccts [data-st]').forEach(b => { b.onclick = () => { stForm.acct = b.dataset.st; draw(); }; });
@@ -2801,7 +2801,7 @@ async function saveSettle() {
     const inMe = s.to === me;
     const other = memberName(book, inMe ? s.from : s.to);
     state.transactions.push({ id: 'st_' + id, wallet: '', account: acct, type: inMe ? 'income' : 'expense', amount: s.amount, tag: '轉帳',
-      note: `${book.name}・${inMe ? other + ' 還我' : '還 ' + other}`.slice(0, 50), date: todayISO(), link: { book: book.id, settle: id } });
+      note: `${book.name}・${inMe ? '收款・' + other : '付款・' + other}`.slice(0, 50), date: todayISO(), link: { book: book.id, settle: id } });
     saveData(); rerender();
   }
   stForm = null;
@@ -2846,7 +2846,7 @@ function reconcileOwedTx(bookId) {
     if (old && !(old.link && old.link.owed)) return;   // 我自己付的那種，交給 syncLinkedTx
     const tx = {
       id, wallet: old ? old.wallet : ((state.wallets[0] || {}).id || ''), type: 'expense', amount: share,
-      tag: '共同支出', note: `${book.name}・${it.title || it.cat || '共同支出'}（${payer} 先付）`.slice(0, 50), date: it.date,
+      tag: '共同支出', note: `${book.name}・${it.title || it.cat || '共同支出'}（${payer} 代墊）`.slice(0, 50), date: it.date,
       link: { book: bookId, item: it.id, share, owed: true },
     };
     if (old && JSON.stringify(old) === JSON.stringify(tx)) return;
@@ -3557,7 +3557,7 @@ function renderBalanceSheet() {
   });
   allLoans().filter(l => !loanIsClosed(l)).forEach(l => {
     const r = loanRemaining(l);
-    const row = { ico: `<span class="acct-badge emoji" style="width:26px;height:26px;font-size:15px">${l.direction === 'lend' ? '🤝' : '🙏'}</span>`, name: l.direction === 'lend' ? (l.counterparty || '朋友') + ' 欠我' : '欠 ' + (l.counterparty || '朋友'), amt: r };
+    const row = { ico: `<span class="acct-badge emoji" style="width:26px;height:26px;font-size:15px">${l.direction === 'lend' ? '🤝' : '🙏'}</span>`, name: l.direction === 'lend' ? '借出・' + (l.counterparty || '朋友') : '借入・' + (l.counterparty || '朋友'), amt: r };
     row.sub = l.direction === 'lend' ? '借出去還沒收回' : '借來還沒還';
     (l.direction === 'lend' ? assets : debts).push(row);
   });
