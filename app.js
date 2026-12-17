@@ -2819,11 +2819,11 @@ function renderLinkWallet(wrapSel, pickSel, show, cur, onPick) {
   if (!show) return;
   const w = $(pickSel);
   w.innerHTML = '';
-  [{ id: '', name: '不記到個人帳' }, ...ensureAccounts().map(x => ({ id: x.id, name: `${wType(x).ico} ${x.name}` }))].forEach(o => {
+  [{ id: '', name: '不記到個人帳' }, ...ensureAccounts().map(x => ({ id: x.id, name: x.name, a: x }))].forEach(o => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = o.name;
-    b.className = cur === o.id ? 'active' : '';
+    if (o.a) { b.innerHTML = `${acctIconHtml(o.a, 18)} ${escapeHtml(o.name)}`; b.classList.add('with-ico'); } else b.textContent = o.name;
+    b.classList.toggle('active', cur === o.id);
     b.onclick = () => onPick(o.id);
     w.appendChild(b);
   });

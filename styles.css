@@ -912,3 +912,4 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .hb-side { text-align: right; }
 .hb-side b { font-size: 15px; } .hb-side b.inc { color: var(--inc); } .hb-side b.exp { color: var(--exp); } .hb-side b.muted { color: var(--ink-mute); }
 .hb-side small { display: block; font-size: 11px; color: var(--ink-soft); }
+.chip-pick button.with-ico { display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; }
