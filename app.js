@@ -2243,6 +2243,7 @@ window.App = {
     cloudReady = true;
     rerender();
     applyPendingMigrate();
+    offerMergeLocal();
   },
   onRemoteSettings(d) { Object.assign(state, d); cacheCloud(); rerender(); },
   onRemoteTx(list) { state.transactions = list; cacheCloud(); rerender(); },
@@ -3550,6 +3551,38 @@ function renderCardStats() {
   el.querySelectorAll('[data-cd]').forEach(r => { r.onclick = () => { cardStatOpen = cardStatOpen === r.dataset.cd ? null : r.dataset.cd; renderCardStats(); }; });
   el.querySelectorAll('.cs-items .tx-item').forEach(it => { it.onclick = () => { const tx = state.transactions.find(t => t.id === it.dataset.id); if (tx) openEntryDialog(tx); }; });
 }
+// 沒登入時記在這支手機的記錄 → 登入後問要不要併進帳號（日期+金額+分類+備註一樣就當作已經有了）
+function offerMergeLocal() {
+  if (!cloudUser) return;
+  const local = loadData();
+  const done = new Set(JSON.parse(localStorage.getItem('hb-merged-local') || '[]'));
+  const key = t => [t.date, t.type, t.amount, t.tag, t.note || ''].join('|');
+  const have = new Set(state.transactions.map(t => t.id));
+  const haveKey = new Set(state.transactions.map(key));
+  const extra = (local.transactions || []).filter(t => !done.has(t.id) && !have.has(t.id) && !haveKey.has(key(t)));
+  if (!extra.length) return;
+  const sum = extra.reduce((s2, t) => s2 + (t.type === 'expense' ? t.amount : 0), 0);
+  const ok = confirm(`這支手機裡有 ${extra.length} 筆還沒上傳的記錄（支出共 $${fmt(sum)}），要加進你的帳號嗎？\n\n按「取消」就先不加（手機裡的不會刪除）。`);
+  extra.forEach(t => done.add(t.id));
+  localStorage.setItem('hb-merged-local', JSON.stringify([...done]));
+  if (!ok) return;
+  ensureAccounts();
+  const wIds = new Set(state.wallets.map(w => w.id)), aIds = new Set(state.accounts.map(a => a.id));
+  extra.forEach(t => {
+    const tx = { ...t };
+    if (!wIds.has(tx.wallet)) tx.wallet = (state.wallets[0] || {}).id || '';
+    if (tx.account && !aIds.has(tx.account)) {
+      // 本機的帳戶在雲端沒有：用名字對，對不到就放現金
+      const la = (local.accounts || []).find(a => a.id === tx.account);
+      const m = la && state.accounts.find(a => a.name === la.name);
+      tx.account = m ? m.id : (state.accounts.find(a => a.type === 'cash') || state.accounts[0]).id;
+    }
+    state.transactions.push(tx);
+  });
+  saveData(); rerender();
+  toast(`已加進 ${extra.length} 筆`);
+}
+
 
 // 啟動放在檔案最後：所有 const（ACCT_BRANDS、round2…）都準備好才開始畫畫面
 // === 啟動 ===
