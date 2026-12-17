@@ -771,7 +771,9 @@ function txItemHtml(t, opts = {}) {
       <div class="tx-title">${escapeHtml(t.note || t.tag)}</div>
       <div class="tx-meta">${md} · ${escapeHtml(t.tag)}${walletPart}</div>
     </div>
-    <div class="tx-amount ${t.type}">${sign}$${fmt(t.amount)}</div>
+    ${t.link && typeof t.link.share === 'number' && t.link.share !== t.amount
+      ? `<div class="tx-amount ${t.type}">${sign}$${fmt(t.link.share)}<small class="tx-paid">${t.link.owed ? '別人先付' : '先付 $' + fmt(t.amount)}</small></div>`
+      : `<div class="tx-amount ${t.type}">${sign}$${fmt(t.amount)}</div>`}
   </div>`;
 }
 
