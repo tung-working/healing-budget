@@ -983,6 +983,7 @@ function renderAccountsView() {
   }; });
   $$('#acctList .acct-row').forEach(r => { r.onclick = () => { acctViewSel = acctViewSel === r.dataset.a ? null : r.dataset.a; renderAccountsView(); }; });
   renderReimb();
+  renderRecurring();
   renderInstallments();
   // 點某個帳戶 → 下面列它的記錄
   const sel = state.accounts.find(a => a.id === acctViewSel);
@@ -1449,6 +1450,7 @@ function deleteEntry() {
   if (!editingId) return;
   if (!confirm('確定要刪除這筆紀錄？')) return;
   const gone = state.transactions.find(t => t.id === editingId);
+  if (gone && gone.rec) { const r = (state.recurring || []).find(x => x.id === gone.rec); if (r) { r.skip = r.skip || []; r.skip.push(gone.date.slice(0, 7)); } }
   if (gone && gone.reimbIn) state.transactions.forEach(t => { if (gone.reimbIn.includes(t.id) && t.reimb) t.reimb = { status: 'pending' }; });
   state.transactions = state.transactions.filter(t => t.id !== editingId);
   saveData();
@@ -2151,6 +2153,8 @@ function bindEvents() {
   $('#btnSaveTransfer').onclick = saveTransfer;
   $('#btnStSave').onclick = saveSettle;
   $('#btnInstSave').onclick = saveInst;
+  $('#btnRcSave').onclick = saveRecur;
+  $('#btnRcDelete').onclick = deleteRecur;
   $('#btnInstDelete').onclick = deleteInst;
   $('#btnAcctDone').onclick = () => {
     closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); if (currentView === 'accounts') renderAccountsView(); };
@@ -2330,6 +2334,7 @@ window.App = {
       else try { localStorage.setItem('hb-cloud-' + cloudUser.uid, JSON.stringify(state)); } catch {}
     }
     cloudReady = true;
+    applyRecurring();
     rerender();
     applyPendingMigrate();
     offerMergeLocal();
@@ -2359,6 +2364,7 @@ function cacheCloud() { if (cloudUser) try { localStorage.setItem('hb-cloud-' + 
 
 // 遠端更新時重畫目前頁面（正在打字就先不動）
 function rerender() {
+  applyRecurring();
   const a = document.activeElement;
   if (a && a.closest && a.closest('.view') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
   if (currentView === 'home') renderHome();
@@ -3648,6 +3654,95 @@ function saveReimbIn() {
   reimbSel = null; stForm = null;
   saveData(); closeDialog('dlgSettle'); toast('已入帳'); rerender();
 }
+// === 固定收支：每月固定日自動記一筆（保險、房租、薪水…）；id 固定 rc_<規則>_<年月>，多支手機也不會重複 ===
+function applyRecurring() {
+  if (!state || !Array.isArray(state.recurring) || !state.recurring.length) return;
+  if (cloudUser && !cloudReady) return;
+  const today = todayISO(), ym0 = today.slice(0, 7);
+  const have = new Set(state.transactions.map(t => t.id));
+  let added = 0;
+  state.recurring.forEach(r => {
+    if (r.active === false || !r.start) return;
+    for (let ym = r.start; ym <= ym0; ym = addMonthsISO(ym + '-01', 1).slice(0, 7)) {
+      const [y, m] = ym.split('-').map(Number);
+      const date = `${ym}-${String(Math.min(r.day || 1, new Date(y, m, 0).getDate())).padStart(2, '0')}`;
+      if (date > today) break;
+      const id = `rc_${r.id}_${ym}`;
+      if (have.has(id) || (r.skip || []).includes(ym)) continue;
+      state.transactions.push({ id, wallet: r.type === 'income' ? '' : (r.wallet || (state.wallets[0] || {}).id || ''), ...(r.account ? { account: r.account } : {}),
+        type: r.type, amount: r.amount, tag: r.tag, note: r.name, date, rec: r.id });
+      have.add(id); added++;
+    }
+  });
+  if (added) saveData();
+}
+function renderRecurring() {
+  let el = $('#recurWrap');
+  if (!el) { el = document.createElement('div'); el.id = 'recurWrap'; $('#acctTxWrap').before(el); }
+  const list = state.recurring || [];
+  const mon = (r) => r.type === 'income' ? r.amount : -r.amount;
+  const net = round2(list.filter(r => r.active !== false).reduce((s2, r) => s2 + mon(r), 0));
+  el.innerHTML = `<div class="card" style="margin:0 16px 12px">
+    <div class="card-head"><div class="card-title">固定收支</div><button class="mini-btn ghost" id="btnAddRecur">＋ 新增</button></div>
+    ${list.length ? list.map(r => {
+      const a = state.accounts.find(x => x.id === r.account);
+      return `<div class="inst-row ${r.active === false ? 'done' : ''}" data-rc="${r.id}">
+        <span class="tg-ico" style="width:30px;font-size:22px;text-align:center">${iconHtml(r.tag)}</span>
+        <span class="inst-nm">${escapeHtml(r.name)}<small>每月 ${r.day} 號${a ? '・' + escapeHtml(a.name) : ''}${r.active === false ? '・已停用' : ''}</small></span>
+        <b class="${r.type === 'income' ? 'rc-inc' : ''}">${r.type === 'income' ? '+' : '-'}$${fmt(r.amount)}</b>
+      </div>`;
+    }).join('') + `<div class="rc-net">每月合計 <b class="${net < 0 ? 'exp' : 'inc'}">${net < 0 ? '-' : '+'}$${fmt(Math.abs(net))}</b></div>` : '<div class="bs-empty">尚無固定收支</div>'}
+  </div>`;
+  $('#btnAddRecur').onclick = () => openRecur();
+  el.querySelectorAll('[data-rc]').forEach(r => { r.onclick = () => openRecur(r.dataset.rc); });
+}
+let rcForm = null;
+function openRecur(id = null) {
+  const r = id ? (state.recurring || []).find(x => x.id === id) : null;
+  rcForm = { id, type: r ? r.type : 'expense', account: r ? r.account : defaultAccount(), tag: r ? r.tag : '' };
+  $('#rcTitle').textContent = r ? '編輯固定收支' : '新增固定收支';
+  $('#rcName').value = r ? r.name : '';
+  $('#rcAmount').value = r ? r.amount : '';
+  $('#rcDay').value = r ? r.day : new Date().getDate();
+  $('#rcStart').value = r ? r.start : todayISO().slice(0, 7);
+  $('#rcStart').disabled = !!r;
+  $('#rcActiveRow').hidden = !r;
+  $('#rcActive').checked = !r || r.active !== false;
+  $('#btnRcDelete').hidden = !r;
+  drawRecurForm();
+  openDialog('dlgRecur');
+}
+function drawRecurForm() {
+  $$('#rcType button').forEach(b => { b.classList.toggle('active', b.dataset.t === rcForm.type); b.onclick = () => { rcForm.type = b.dataset.t; rcForm.tag = ''; drawRecurForm(); }; });
+  const tags = tagsFor(rcForm.type).filter(t => t !== '轉帳');
+  if (!rcForm.tag || !tags.includes(rcForm.tag)) rcForm.tag = rcForm.tag && !tags.includes(rcForm.tag) ? rcForm.tag : tags[0];
+  $('#rcTag').innerHTML = (tags.includes(rcForm.tag) ? tags : [rcForm.tag, ...tags]).map(t => `<option ${t === rcForm.tag ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+  $('#rcTag').onchange = () => { rcForm.tag = $('#rcTag').value; };
+  $('#rcAcctLbl').textContent = rcForm.type === 'income' ? '存入帳戶' : '付款帳戶';
+  const accts = ensureAccounts().filter(a => rcForm.type === 'expense' || a.type !== 'card');
+  $('#rcAccts').innerHTML = accts.map(a => `<button class="wallet-chip with-ico ${a.id === rcForm.account ? 'active' : ''}" data-ra="${a.id}">${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
+  $$('#rcAccts [data-ra]').forEach(b => { b.onclick = () => { rcForm.account = b.dataset.ra; drawRecurForm(); }; });
+}
+function saveRecur() {
+  const name = $('#rcName').value.trim(), amount = parseFloat($('#rcAmount').value), day = parseInt($('#rcDay').value);
+  if (!name) { toast('請輸入項目'); return; }
+  if (!amount || amount <= 0) { toast('請輸入金額'); return; }
+  if (!day || day < 1 || day > 31) { toast('日期 1–31'); return; }
+  state.recurring = state.recurring || [];
+  const data = { type: rcForm.type, name, tag: $('#rcTag').value || rcForm.tag, amount: round2(amount), day, account: rcForm.account || '', wallet: currentWallet !== 'all' && state.wallets.some(w => w.id === currentWallet) ? currentWallet : '' };
+  if (rcForm.id) {
+    const r = state.recurring.find(x => x.id === rcForm.id);
+    Object.assign(r, data, { active: $('#rcActive').checked });
+  } else {
+    state.recurring.push({ id: uid(), ...data, start: $('#rcStart').value || todayISO().slice(0, 7), active: true, skip: [] });
+  }
+  saveData(); closeDialog('dlgRecur'); toast('已儲存'); rerender();
+}
+function deleteRecur() {
+  if (!rcForm.id || !confirm('刪除這個固定收支？已記的紀錄會保留')) return;
+  state.recurring = (state.recurring || []).filter(x => x.id !== rcForm.id);
+  saveData(); closeDialog('dlgRecur'); toast('已刪除'); rerender();
+}
 // === 信用卡分期：一次產生每月一筆（記在那張卡），未到的期數算「分期未入帳」===
 function instPlans() {
   const g = {};
@@ -3925,5 +4020,6 @@ if (localStorage.getItem(MODE_KEY) === 'cloud') {
   const cached = last && localStorage.getItem('hb-cloud-' + last);
   if (cached) { try { state = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...JSON.parse(cached) }; } catch {} }
 }
+if (localStorage.getItem(MODE_KEY) === 'local') applyRecurring();
 switchView(START_VIEW);
 setTimeout(() => { if (!window.Cloud && localStorage.getItem(MODE_KEY) !== 'local' && !cloudUser) showAuth(); }, 6000);

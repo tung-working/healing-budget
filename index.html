@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=53" />
+<link rel="stylesheet" href="styles.css?v=54" />
 </head>
 <body>
 
@@ -612,6 +612,35 @@
 </div>
 
 <!-- ============== Dialog: 轉帳 ============== -->
+<div class="dialog-bg" id="dlgRecur">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:32px"></span>
+      <div class="title" id="rcTitle">新增固定收支</div>
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="seg" id="rcType" style="margin-bottom:12px"><button data-t="expense" class="active">固定支出</button><button data-t="income">固定收入</button></div>
+      <div class="form-label">項目</div>
+      <div class="form-row"><input id="rcName" placeholder="例如：富邦人壽保險" maxlength="30" /></div>
+      <div class="form-label">分類</div>
+      <div class="form-row"><select id="rcTag"></select></div>
+      <div class="form-label">每月金額</div>
+      <div class="form-row"><input id="rcAmount" type="number" inputmode="decimal" placeholder="0" /><span class="trail">元</span></div>
+      <div class="form-label">每月幾號</div>
+      <div class="form-row"><input id="rcDay" type="number" inputmode="numeric" min="1" max="31" value="1" /><span class="trail">號</span></div>
+      <div class="form-label" id="rcAcctLbl">付款帳戶</div>
+      <div class="wallet-chips st-accts" id="rcAccts"></div>
+      <div class="form-label">開始月份</div>
+      <div class="form-row"><input id="rcStart" type="month" /></div>
+      <label class="reimb-row" id="rcActiveRow" hidden><span>啟用中<small>關閉後不再自動記帳，已記的保留</small></span><input type="checkbox" class="switch" id="rcActive" /></label>
+      <button class="btn-primary" id="btnRcSave" style="margin-top:14px">儲存</button>
+      <button class="btn-danger-ghost" id="btnRcDelete" hidden>刪除（已記的紀錄保留）</button>
+    </div>
+  </div>
+</div>
 <div class="dialog-bg" id="dlgTagTx">
   <div class="dialog">
     <div class="dialog-head">
@@ -965,8 +994,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=53"></script>
-<script type="module" src="cloud.js?v=53"></script>
+<script src="app.js?v=54"></script>
+<script type="module" src="cloud.js?v=54"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

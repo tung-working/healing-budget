@@ -939,3 +939,8 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .tg-x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--exp); color: #fff; font-style: normal; font-weight: 700; font-size: 15px; line-height: 22px; text-align: center; }
 .tg-sum { font-size: 13.5px; color: var(--ink-soft); margin: 0 4px 10px; }
 .tg-sum b.exp { color: var(--exp); } .tg-sum b.inc { color: var(--inc); }
+
+.rc-net { text-align: right; font-size: 13px; color: var(--ink-soft); padding-top: 8px; border-top: 1px solid var(--line); margin-top: 2px; }
+.rc-net b.exp { color: var(--exp); } .rc-net b.inc { color: var(--inc); }
+.inst-row > b.rc-inc { color: var(--inc); }
+#dlgRecur .form-row select, #dlgRecur .form-row input { flex: 1; border: none; background: transparent; font-size: 15.5px; outline: none; color: var(--ink); }
