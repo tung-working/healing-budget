@@ -922,6 +922,7 @@ function renderAccountsView() {
       ${acctIconHtml(a, 36)}
       <span class="acct-nm">${escapeHtml(a.name)}<small>${a.type === 'card' ? cardSub(a, b, hide) : t.name}</small></span>
       <span class="acct-val ${cls}">${val}</span>
+      ${a.type === 'card' && b < 0 ? `<button class="pay-card" data-pay="${a.id}">繳卡費</button>` : ''}
     </div>`;
   };
   // 依類型分組，每組標題右邊是小計
@@ -932,6 +933,11 @@ function renderAccountsView() {
     const sumTxt = hide ? '✱✱✱' : k === 'card' ? (sum < 0 ? `未繳 $${fmt(-sum)}` : '已繳清') : money(sum);
     return `<div class="acct-group-title"><span>${label}</span><span>${sumTxt}</span></div>` + g.map(rowHtml).join('');
   }).join('');
+  $$('#acctList [data-pay]').forEach(btn => { btn.onclick = (e) => {
+    e.stopPropagation();
+    const a = state.accounts.find(x => x.id === btn.dataset.pay);
+    openTransferDialog({ to: a.id, amount: round2(-accountBalance(a)) });
+  }; });
   $$('#acctList .acct-row').forEach(r => { r.onclick = () => { acctViewSel = acctViewSel === r.dataset.a ? null : r.dataset.a; renderAccountsView(); }; });
   // 點某個帳戶 → 下面列它的記錄
   const sel = state.accounts.find(a => a.id === acctViewSel);
@@ -1298,6 +1304,8 @@ function renderEntryWalletChips() {
   wrap.innerHTML = '';
   ensureAccounts();
   $('#entryAcctLabel').textContent = entryType === 'income' ? '存入哪裡' : '付款方式';
+  // 收入不算進錢包，記收入時不用選錢包
+  $('#entryWalletLabel').hidden = wrap.hidden = entryType === 'income';
   const aw = $('#entryAcctChips');
   aw.innerHTML = '';
   state.accounts.forEach(a => {
@@ -1801,9 +1809,16 @@ function fillTransferOptions() {
   if (list[1]) $('#trTo').value = list[1].id;
   $$('#trKind button').forEach(b => b.classList.toggle('active', b.dataset.k === trKind));
 }
-function openTransferDialog() {
+function openTransferDialog(opt = {}) {
+  if (opt.to) trKind = 'account';
   fillTransferOptions();
-  $('#trAmount').value = '';
+  if (opt.to) {
+    $('#trTo').value = opt.to;
+    const from = state.accounts.find(a => a.type === 'bank') || state.accounts.find(a => a.type !== 'card' && a.id !== opt.to);
+    if (from) $('#trFrom').value = from.id;
+  }
+  $('#trAmount').value = opt.amount || '';
+  if (opt.to) { openDialog('dlgTransfer'); $('#trDate').value = todayISO(); return; }
   $('#trDate').value = todayISO();
   openDialog('dlgTransfer');
 }
