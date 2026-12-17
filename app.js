@@ -58,6 +58,7 @@ let selectedTag = null;
 let calcExpr = '';
 let entryWallet = null;
 let entryAccount = null;
+let entryReimb = false;
 let entryDate = null;
 let calcVisible = false;
 let pickerSource = 'grid';
@@ -121,7 +122,7 @@ function defaultAccount() {
 const isTransfer = (t) => t.tag === '轉帳';
 // 收支統計不算轉帳（轉帳只是錢換地方放）
 // 分帳墊付的整筆從帳戶扣，但收支統計只算「我的份」
-const statAmt = (t) => (t.link && typeof t.link.share === 'number') ? t.link.share : t.amount;
+const statAmt = (t) => t.reimb ? 0 : (t.link && typeof t.link.share === 'number') ? t.link.share : t.amount;   // 報銷（代墊）不算支出
 const sumType = (list, type) => list.filter(t => t.type === type && !isTransfer(t)).reduce((s, t) => s + statAmt(t), 0);
 // 單一帳戶餘額 = 期初 + 收入 − 支出（含轉帳）；信用卡負數 = 未繳
 // 錢包＝每月預算的信封：本月還剩 = 本月預算 − 本月花的（別的錢包轉進來或記在這個錢包的收入會加上去）
@@ -802,7 +803,8 @@ function txItemHtml(t, opts = {}) {
       <div class="tx-title">${escapeHtml(t.note || t.tag)}</div>
       <div class="tx-meta">${md} · ${escapeHtml(t.tag)}${walletPart}</div>
     </div>
-    ${t.link && typeof t.link.share === 'number' && t.link.share !== t.amount
+    ${t.reimb ? `<div class="tx-amount neutral">-$${fmt(t.amount)}<small class="tx-paid">${t.reimb.status === 'done' ? '已報銷' : '待報銷'}</small></div>`
+      : t.link && typeof t.link.share === 'number' && t.link.share !== t.amount
       ? `<div class="tx-amount ${t.type}">${sign}$${fmt(t.link.share)}<small class="tx-paid">${t.link.owed ? '他人代墊' : '代墊 $' + fmt(t.amount)}</small></div>`
       : `<div class="tx-amount ${t.type}">${sign}$${fmt(t.amount)}</div>`}
   </div>`;
@@ -980,6 +982,7 @@ function renderAccountsView() {
     openTransferDialog({ to: a.id, amount: round2(-accountBalance(a)) });
   }; });
   $$('#acctList .acct-row').forEach(r => { r.onclick = () => { acctViewSel = acctViewSel === r.dataset.a ? null : r.dataset.a; renderAccountsView(); }; });
+  renderReimb();
   renderInstallments();
   // 點某個帳戶 → 下面列它的記錄
   const sel = state.accounts.find(a => a.id === acctViewSel);
@@ -1230,61 +1233,51 @@ function tagsFor(type) {
   if (!Array.isArray(state.incomeTags) || !state.incomeTags.length) state.incomeTags = DEFAULT_INCOME_TAGS.slice();
   return state.incomeTags;
 }
-let tagEditType = 'expense';
+let tagEditType = 'expense', tagEditMode = false;
 function renderTagEditor() {
   const te = $('#tagEdit');
-  te.innerHTML = '';
   const tags = tagsFor(tagEditType);
-  const seg = document.createElement('div');
-  seg.className = 'seg'; seg.style.margin = '2px 0 8px';
-  seg.innerHTML = `<button data-t="expense" class="${tagEditType === 'expense' ? 'active' : ''}">支出分類</button><button data-t="income" class="${tagEditType === 'income' ? 'active' : ''}">收入分類</button>`;
-  seg.querySelectorAll('button').forEach(b => { b.onclick = () => { tagEditType = b.dataset.t; renderTagEditor(); }; });
-  te.appendChild(seg);
-  tags.forEach((tag, idx) => {
-    const row = document.createElement('div');
-    row.className = 'wallet-edit-row';
-    row.innerHTML = `
-      <button class="ico-btn-edit" style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--hover)">${iconHtml(tag)}</button>
-      <input type="text" value="${escapeHtml(tag)}" maxlength="8" />
-      <button class="del-btn">×</button>
-    `;
-    const icoBtn = row.querySelector('.ico-btn-edit');
-    const inp = row.querySelector('input');
-    const del = row.querySelector('.del-btn');
-    icoBtn.onclick = () => openEmojiPicker(tag);
-    inp.onchange = () => {
-      const newName = inp.value.trim();
-      if (!newName || tags.includes(newName)) { inp.value = tags[idx]; return; }
-      const old = tags[idx];
-      tags[idx] = newName;
-      state.transactions.forEach(t => { if (t.tag === old && (t.type === 'income') === (tagEditType === 'income')) t.tag = newName; });
-      if (state.tagEmojis[old]) {
-        state.tagEmojis[newName] = state.tagEmojis[old];
-        delete state.tagEmojis[old];
-      }
-      saveData();
-      renderTagEditor();
+  te.innerHTML = `<div class="tg-top"><div class="seg"><button data-t="expense" class="${tagEditType === 'expense' ? 'active' : ''}">支出</button><button data-t="income" class="${tagEditType === 'income' ? 'active' : ''}">收入</button></div>
+      <button class="tg-edit ${tagEditMode ? 'on' : ''}" id="btnTagMode">${tagEditMode ? '完成' : '編輯'}</button></div>
+    <div class="tg-grid">${tags.filter(t => t !== '轉帳').map(t => `<button class="tg-cell" data-tg="${escapeHtml(t)}">${tagEditMode ? '<i class="tg-x" data-del="1">×</i>' : ''}<span class="tg-ico">${iconHtml(t)}</span><span class="tg-nm">${escapeHtml(t)}</span></button>`).join('')}
+      <button class="tg-cell add" id="btnTagAdd"><span class="tg-ico">＋</span><span class="tg-nm">新增</span></button></div>`;
+  te.querySelectorAll('.seg button').forEach(b => { b.onclick = () => { tagEditType = b.dataset.t; renderTagEditor(); }; });
+  $('#btnTagMode').onclick = () => { tagEditMode = !tagEditMode; renderTagEditor(); };
+  $('#btnTagAdd').onclick = () => openNewTagDialog('settings');
+  te.querySelectorAll('[data-tg]').forEach(c => {
+    c.onclick = (e) => {
+      const tag = c.dataset.tg;
+      if (tagEditMode && e.target.closest('[data-del]')) { deleteTag(tag); return; }
+      if (tagEditMode) openEmojiPicker(tag); else openTagTx(tag);
     };
-    del.onclick = () => {
-      if (!confirm(`刪除分類「${tag}」？已使用此分類的紀錄會改成「其他」`)) return;
-      tags.splice(idx, 1);
-      state.transactions.forEach(t => { if (t.tag === tag && (t.type === 'income') === (tagEditType === 'income')) t.tag = '其他'; });
-      saveData();
-      renderTagEditor();
-    };
-    te.appendChild(row);
   });
-  // 新增列
-  const addRow = document.createElement('div');
-  addRow.className = 'wallet-edit-row';
-  addRow.style.cursor = 'pointer';
-  addRow.innerHTML = `
-    <span style="font-size:18px;width:32px;text-align:center;color:var(--blue);font-weight:700">＋</span>
-    <div style="flex:1;font-size:14px;color:var(--ink-soft);font-weight:600">新增分類…</div>
-    <button class="del-btn add">＋</button>
-  `;
-  addRow.onclick = () => openNewTagDialog('settings');
-  te.appendChild(addRow);
+}
+function deleteTag(tag) {
+  const tags = tagsFor(tagEditType);
+  if (!confirm(`刪除分類「${tag}」？已使用此分類的紀錄改為「其他」`)) return;
+  tags.splice(tags.indexOf(tag), 1);
+  state.transactions.forEach(t => { if (t.tag === tag && (t.type === 'income') === (tagEditType === 'income')) t.tag = '其他'; });
+  saveData(); renderTagEditor();
+}
+function renameTag(old, name) {
+  const tags = tagsFor(tagEditType);
+  if (!name || name === old) return true;
+  if (tags.includes(name)) { toast('已有同名分類'); return false; }
+  tags[tags.indexOf(old)] = name;
+  state.transactions.forEach(t => { if (t.tag === old && (t.type === 'income') === (tagEditType === 'income')) t.tag = name; });
+  if (state.tagEmojis[old]) { state.tagEmojis[name] = state.tagEmojis[old]; delete state.tagEmojis[old]; }
+  if (state.catBudgets && state.catBudgets[old] !== undefined) { state.catBudgets[name] = state.catBudgets[old]; delete state.catBudgets[old]; }
+  return true;
+}
+function openTagTx(tag) {
+  const list = state.transactions.filter(t => t.tag === tag && (t.type === 'income') === (tagEditType === 'income')).sort((a, b) => b.date.localeCompare(a.date));
+  const ym = todayISO().slice(0, 7);
+  const m = round2(list.filter(t => t.date.startsWith(ym)).reduce((s2, t) => s2 + statAmt(t), 0));
+  $('#tagTxTitle').textContent = tag;
+  $('#tagTxBody').innerHTML = `<div class="tg-sum">本月 <b class="${tagEditType === 'income' ? 'inc' : 'exp'}">$${fmt(m)}</b>・共 ${list.length} 筆</div>
+    ${list.length ? `<div class="tx-card">${list.slice(0, 100).map(t => txItemHtml(t)).join('')}</div>` : '<div class="bs-empty">尚無紀錄</div>'}`;
+  $$('#tagTxBody .tx-item').forEach(el => { el.onclick = () => { const tx = state.transactions.find(t => t.id === el.dataset.id); if (tx) { closeDialog('dlgTagTx'); openEntryDialog(tx); } }; });
+  openDialog('dlgTagTx');
 }
 
 // ============================================
@@ -1301,6 +1294,8 @@ function openEntryDialog(tx = null, type = 'expense', date = null) {
   entryWallet = tx ? tx.wallet : (state.wallets.some(w => w.id === currentWallet) ? currentWallet : (state.wallets[0]?.id || 'w1'));
   entryAccount = tx ? (tx.account || '') : defaultAccount();
   entryDate = tx ? tx.date : (date || todayISO());
+  entryReimb = !!(tx && tx.reimb);
+  $('#entryReimb').checked = entryReimb;
   calcExpr = tx ? String(tx.amount) : '';
   calcVisible = false;
 
@@ -1348,6 +1343,7 @@ function renderEntryWalletChips() {
   $('#entryAcctLabel').textContent = entryType === 'income' ? '存入帳戶' : '付款帳戶';
   // 收入不算進錢包，記收入時不用選錢包
   $('#entryWalletLabel').hidden = wrap.hidden = entryType === 'income';
+  $('#entryReimbRow').hidden = entryType === 'income';
   const aw = $('#entryAcctChips');
   aw.innerHTML = '';
   state.accounts.forEach(a => {
@@ -1429,9 +1425,13 @@ function saveEntry() {
     note: $('#inNote').value.trim(),
     date: entryDate || $('#inDate').value || todayISO(),
   };
+  if (entryType === 'expense' && $('#entryReimb').checked) {
+    const old = editingId && state.transactions.find(t => t.id === editingId);
+    data.reimb = (old && old.reimb) || { status: 'pending' };
+  }
   if (editingId) {
     const i = state.transactions.findIndex(t => t.id === editingId);
-    if (i >= 0) state.transactions[i] = state.transactions[i].link ? { ...state.transactions[i], ...data } : data;
+    if (i >= 0) { const o = state.transactions[i]; state.transactions[i] = o.link ? { ...o, ...data } : data; if (!data.reimb) delete state.transactions[i].reimb; }
   } else {
     state.transactions.push(data);
   }
@@ -1448,6 +1448,8 @@ function saveEntry() {
 function deleteEntry() {
   if (!editingId) return;
   if (!confirm('確定要刪除這筆紀錄？')) return;
+  const gone = state.transactions.find(t => t.id === editingId);
+  if (gone && gone.reimbIn) state.transactions.forEach(t => { if (gone.reimbIn.includes(t.id) && t.reimb) t.reimb = { status: 'pending' }; });
   state.transactions = state.transactions.filter(t => t.id !== editingId);
   saveData();
   closeDialog('dlgEntry');
@@ -1479,8 +1481,8 @@ function openEmojiPicker(tag) {
   pickedEmoji = state.tagEmojis[tag] || DEFAULT_TAG_EMOJI[tag] || '📌';
   pickerCatIdx = 0;
   $('#newTagName').value = tag;
-  $('#newTagName').disabled = true;
-  $('#btnNewTagSave').textContent = '儲存圖示';
+  $('#newTagName').disabled = false;
+  $('#btnNewTagSave').textContent = '儲存';
   renderEmojiCatTabs();
   renderEmojiGrid();
   openDialog('dlgNewTag');
@@ -1510,10 +1512,12 @@ function renderEmojiGrid() {
 }
 function saveNewTag() {
   if (pickerSource === 'editTag' && _editingTagName) {
-    state.tagEmojis[_editingTagName] = pickedEmoji;
+    const nm = $('#newTagName').value.trim().slice(0, 6);
+    if (!renameTag(_editingTagName, nm)) return;
+    state.tagEmojis[nm || _editingTagName] = pickedEmoji;
     saveData();
     closeDialog('dlgNewTag');
-    toast('已更新圖示');
+    toast('已更新');
     renderTagEditor();
     if (currentView === 'home') renderHome();
     return;
@@ -2848,6 +2852,7 @@ function openSettle(book, s, me) {
 }
 async function saveSettle() {
   if (!stForm) return;
+  if (stForm.reimb) { saveReimbIn(); return; }
   const { book, s, me, acct } = stForm;
   const id = uid();
   await window.Cloud.saveItem(book.id, { id, kind: 'settle', from: s.from, to: s.to, amount: s.amount, date: todayISO(), createdAt: Date.now(), createdBy: cloudUser.uid });
@@ -3598,6 +3603,51 @@ function openIconPicker() {
 function fmtShort(v) { v = Math.round(v); return v >= 100000 ? Math.round(v / 1000) + 'k' : v >= 10000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmt(v); }
 
 // 信用卡副標：剩餘額度＋幾號繳／幾天後要繳
+// === 報銷：代墊款，帳戶照扣，不算支出；公司還錢 → 勾選後入帳（記成轉帳，不算收入）===
+let reimbSel = null;
+function reimbPending() { return state.transactions.filter(t => t.reimb && t.reimb.status !== 'done').sort((a, b) => a.date.localeCompare(b.date)); }
+function renderReimb() {
+  let el = $('#reimbWrap');
+  if (!el) { el = document.createElement('div'); el.id = 'reimbWrap'; $('#acctTxWrap').before(el); }
+  const list = reimbPending();
+  if (!list.length) { el.innerHTML = ''; reimbSel = null; return; }
+  if (!reimbSel) reimbSel = new Set(list.map(t => t.id));
+  const sel = list.filter(t => reimbSel.has(t.id));
+  const sum = round2(sel.reduce((s2, t) => s2 + t.amount, 0)), all = round2(list.reduce((s2, t) => s2 + t.amount, 0));
+  el.innerHTML = `<div class="card" style="margin:0 16px 12px">
+    <div class="card-head"><div class="card-title">待報銷</div><small class="muted">合計 <b class="exp">$${fmt(all)}</b></small></div>
+    ${list.map(t => `<label class="rb-row"><input type="checkbox" data-rb="${t.id}" ${reimbSel.has(t.id) ? 'checked' : ''} />
+      <span class="rb-nm">${escapeHtml(t.note || t.tag)}<small>${t.date.slice(5).replace('-', '/')}・${escapeHtml(t.tag)}</small></span><b>$${fmt(t.amount)}</b></label>`).join('')}
+    <button class="btn-primary" id="btnReimbIn" ${sel.length ? '' : 'disabled'} style="margin-top:10px">已報銷入帳（${sel.length} 筆 $${fmt(sum)}）</button>
+  </div>`;
+  el.querySelectorAll('[data-rb]').forEach(cb => { cb.onchange = () => { cb.checked ? reimbSel.add(cb.dataset.rb) : reimbSel.delete(cb.dataset.rb); renderReimb(); }; });
+  $('#btnReimbIn').onclick = () => openReimbIn(sel.map(t => t.id), sum);
+}
+function openReimbIn(ids, sum) {
+  const accts = ensureAccounts().filter(a => a.type !== 'card');
+  const def = accts.find(a => a.type === 'bank') || accts[0];
+  stForm = { reimb: ids, sum, acct: def ? def.id : '' };
+  $('#stTitle').textContent = '報銷入帳';
+  $('#stAmt').textContent = '$' + fmt(sum);
+  $('#stAcctLbl').textContent = '存入帳戶';
+  const draw = () => {
+    $('#stAccts').innerHTML = accts.map(a => `<button class="wallet-chip with-ico ${a.id === stForm.acct ? 'active' : ''}" data-st="${a.id}">${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
+    $$('#stAccts [data-st]').forEach(b => { b.onclick = () => { stForm.acct = b.dataset.st; draw(); }; });
+  };
+  draw();
+  openDialog('dlgSettle');
+}
+function saveReimbIn() {
+  const { reimb: ids, sum, acct } = stForm;
+  if (!acct) { toast('請選擇存入帳戶'); return; }
+  if (!state.tags.includes('轉帳')) state.tags.push('轉帳');
+  state.tagEmojis['轉帳'] = '⇄';
+  const id = 'rb_' + uid(), date = todayISO();
+  state.transactions.push({ id, wallet: '', account: acct, type: 'income', amount: sum, tag: '轉帳', note: `報銷入帳（${ids.length} 筆）`, date, reimbIn: ids });
+  state.transactions.forEach(t => { if (ids.includes(t.id)) t.reimb = { status: 'done', at: date, tx: id }; });
+  reimbSel = null; stForm = null;
+  saveData(); closeDialog('dlgSettle'); toast('已入帳'); rerender();
+}
 // === 信用卡分期：一次產生每月一筆（記在那張卡），未到的期數算「分期未入帳」===
 function instPlans() {
   const g = {};
@@ -3744,6 +3794,8 @@ function renderBalanceSheet() {
     }
     else if (b !== 0) assets.push({ ico: acctIconHtml(a, 26), name: a.name, sub: b < 0 ? '餘額變負數，可能還沒填初始金額' : '', amt: b, acct: a.id });
   });
+  const rbSum = round2(reimbPending().reduce((s2, t) => s2 + t.amount, 0));
+  if (rbSum) assets.push({ ico: `<span class="acct-badge emoji" style="width:26px;height:26px;font-size:15px">🧾</span>`, name: '待報銷', sub: '代墊款，尚未入帳', amt: rbSum });
   allLoans().filter(l => !loanIsClosed(l)).forEach(l => {
     const r = loanRemaining(l);
     const row = { ico: `<span class="acct-badge emoji" style="width:26px;height:26px;font-size:15px">${l.direction === 'lend' ? '🤝' : '🙏'}</span>`, name: l.direction === 'lend' ? '借出・' + (l.counterparty || '朋友') : '借入・' + (l.counterparty || '朋友'), amt: r };

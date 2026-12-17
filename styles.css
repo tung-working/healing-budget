@@ -913,3 +913,29 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .hb-side b { font-size: 15px; } .hb-side b.inc { color: var(--inc); } .hb-side b.exp { color: var(--exp); } .hb-side b.muted { color: var(--ink-mute); }
 .hb-side small { display: block; font-size: 11px; color: var(--ink-soft); }
 .chip-pick button.with-ico { display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; }
+
+.reimb-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 4px; padding: 10px 14px; background: #fff; border-radius: 14px; cursor: pointer; }
+.reimb-row[hidden] { display: none; }
+.reimb-row span { font-weight: 700; font-size: 14.5px; }
+.reimb-row small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-soft); margin-top: 1px; }
+.rb-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.rb-row:first-of-type { border-top: none; }
+.rb-row input { width: 20px; height: 20px; accent-color: var(--blue); flex-shrink: 0; }
+.rb-nm { flex: 1; min-width: 0; font-weight: 600; font-size: 14.5px; }
+.rb-nm small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
+.rb-row b { color: var(--exp); }
+#btnReimbIn:disabled { opacity: .5; }
+.tg-top { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; }
+.tg-top .seg { flex: 1; margin: 0; }
+.tg-edit { padding: 8px 14px; border-radius: 99px; background: var(--hover); font-weight: 700; font-size: 13.5px; color: var(--blue-deep); }
+.tg-edit.on { background: var(--blue); color: #fff; }
+.tg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding-bottom: 4px; }
+.tg-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: 16px; background: var(--bg); }
+.tg-cell .tg-ico { width: 34px; height: 34px; display: grid; place-items: center; font-size: 26px; }
+.tg-cell .tg-ico img { width: 30px; height: 30px; }
+.tg-cell .tg-nm { font-size: 12.5px; font-weight: 600; color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-cell.add { border: 1.5px dashed var(--line); background: transparent; color: var(--blue); }
+.tg-cell.add .tg-ico { font-size: 24px; font-weight: 700; }
+.tg-x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--exp); color: #fff; font-style: normal; font-weight: 700; font-size: 15px; line-height: 22px; text-align: center; }
+.tg-sum { font-size: 13.5px; color: var(--ink-soft); margin: 0 4px 10px; }
+.tg-sum b.exp { color: var(--exp); } .tg-sum b.inc { color: var(--inc); }

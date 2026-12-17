@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=52" />
+<link rel="stylesheet" href="styles.css?v=53" />
 </head>
 <body>
 
@@ -200,14 +200,6 @@
       <div class="page-title">我的</div>
     </div>
 
-    <div class="section-title">帳號</div>
-    <div class="profile-card" id="accountCard"></div>
-
-    <div class="section-title">資料備份</div>
-    <div class="backup-status" id="backupStatus"></div>
-    <button class="menu-action" id="btnBackupJSON">💾　下載備份檔</button>
-    <button class="menu-action" id="btnRestoreJSON">📂　從備份檔還原</button>
-
     <div class="section-title">錢包</div>
     <div class="profile-card" id="walletEdit"></div>
 
@@ -233,6 +225,14 @@
         <div class="trail">›</div>
       </div>
     </div>
+
+    <div class="section-title">帳號</div>
+    <div class="profile-card" id="accountCard"></div>
+
+    <div class="section-title">資料備份</div>
+    <div class="backup-status" id="backupStatus"></div>
+    <button class="menu-action" id="btnBackupJSON">💾　下載備份檔</button>
+    <button class="menu-action" id="btnRestoreJSON">📂　從備份檔還原</button>
 
     <button class="menu-action danger" id="btnClear">清除全部資料</button>
     <div class="dialog-foot-note" id="storageNote"></div>
@@ -284,6 +284,7 @@
       <div class="wallet-chips" id="entryWalletChips"></div>
       <div class="form-label" id="entryAcctLabel">付款方式</div>
       <div class="wallet-chips" id="entryAcctChips"></div>
+      <label class="reimb-row" id="entryReimbRow"><span>報銷<small>代墊款，不計入支出與預算</small></span><input type="checkbox" class="switch" id="entryReimb" /></label>
     </div>
     <div class="entry-bottom">
       <div class="entry-amt-row">
@@ -611,6 +612,18 @@
 </div>
 
 <!-- ============== Dialog: 轉帳 ============== -->
+<div class="dialog-bg" id="dlgTagTx">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:32px"></span>
+      <div class="title" id="tagTxTitle">分類</div>
+      <button class="dialog-close" data-close>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body"><div id="tagTxBody"></div></div>
+  </div>
+</div>
 <div class="dialog-bg" id="dlgInst">
   <div class="dialog">
     <div class="dialog-head">
@@ -952,8 +965,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=52"></script>
-<script type="module" src="cloud.js?v=52"></script>
+<script src="app.js?v=53"></script>
+<script type="module" src="cloud.js?v=53"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
