@@ -886,3 +886,10 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 #dlgInst .form-row select, #dlgInst .form-row input { flex: 1; border: none; background: transparent; font-size: 15.5px; outline: none; color: var(--ink); }
 #instList { margin: 6px 0 12px; }
 .btn-danger-ghost { width: 100%; margin-top: 10px; padding: 13px; border-radius: 14px; color: var(--exp); background: var(--exp-soft); font-weight: 700; }
+
+#dlgLoans .dialog-body { padding-bottom: 96px; }
+.loan-bottom { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px 4px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); margin-top: 12px; }
+.loan-bottom button { padding: 15px; border-radius: 99px; background: #fff; font-size: 16px; font-weight: 700; box-shadow: 0 2px 10px rgba(40,60,90,.10); }
+.loan-bottom [data-new-loan="lend"] { color: var(--inc); }
+.loan-bottom [data-new-loan="borrow"] { color: var(--exp); }
+#btnLoanArchive.on { background: var(--blue); color: #fff; }

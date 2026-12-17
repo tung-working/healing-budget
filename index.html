@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=46" />
+<link rel="stylesheet" href="styles.css?v=47" />
 </head>
 <body>
 
@@ -27,8 +27,8 @@
           <div class="hero-title">CoWallet</div>
           <div class="hero-date" id="heroDate"></div>
         </div>
-        <button class="round-btn" id="btnGoProfile" aria-label="我的">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
+        <button class="round-btn" id="btnGoProfile" aria-label="選單">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
       <div class="hero-greet"><span id="greetMain"></span></div>
@@ -465,10 +465,11 @@
       <button class="dialog-close" data-close>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
-      <div class="title">借貸紀錄</div>
-      <button class="icon-btn" id="btnNewLoan">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <div class="title" id="loansTitle">借出／借入</div>
+      <button class="dialog-close" id="btnLoanArchive" aria-label="已結清">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>
       </button>
+      <button id="btnNewLoan" hidden></button>
     </div>
     <div class="dialog-body">
 
@@ -485,13 +486,17 @@
       </div>
 
       <!-- Tab -->
-      <div class="loan-tabs" id="loanTabs">
+      <div class="loan-tabs" id="loanTabs" hidden>
         <button class="loan-tab active" data-status="active">進行中 <span id="loanCountActive">0</span></button>
         <button class="loan-tab" data-status="closed">已結清 <span id="loanCountClosed">0</span></button>
       </div>
 
       <!-- 列表 -->
       <div id="loanList"></div>
+      <div class="loan-bottom">
+        <button data-new-loan="lend">借出</button>
+        <button data-new-loan="borrow">借入</button>
+      </div>
 
     </div>
   </div>
@@ -928,8 +933,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=46"></script>
-<script type="module" src="cloud.js?v=46"></script>
+<script src="app.js?v=47"></script>
+<script type="module" src="cloud.js?v=47"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

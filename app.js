@@ -355,6 +355,8 @@ function renderLoansDialog() {
   $('#loanCountClosed').textContent = closed.length;
 
   $$('#loanTabs .loan-tab').forEach(b => b.classList.toggle('active', b.dataset.status === activeLoanTab));
+  $('#loansTitle').textContent = activeLoanTab === 'closed' ? '已結清' : '借出／借入';
+  $('#btnLoanArchive').classList.toggle('on', activeLoanTab === 'closed');
 
   const list = $('#loanList');
   const showList = activeLoanTab === 'active' ? active : closed;
@@ -401,9 +403,9 @@ function renderLoansDialog() {
 }
 
 // === 新增/編輯 借貸 ===
-function openLoanForm(loan = null) {
+function openLoanForm(loan = null, dir = 'lend') {
   editingLoanId = loan ? loan.id : null;
-  editingLoanDirection = loan ? loan.direction : 'lend';
+  editingLoanDirection = loan ? loan.direction : dir;
   $('#loanFormTitle').textContent = loan ? '編輯借貸' : '新增借貸';
   $('#btnDeleteLoan').hidden = !loan;
   $('#lnCounter').value = loan ? loan.counterparty : '';
@@ -2017,6 +2019,8 @@ function bindEvents() {
 
   // 借貸
   $('#btnNewLoan').onclick = () => openLoanForm();
+  $$('[data-new-loan]').forEach(b => { b.onclick = () => openLoanForm(null, b.dataset.newLoan); });
+  $('#btnLoanArchive').onclick = () => { activeLoanTab = activeLoanTab === 'closed' ? 'active' : 'closed'; renderLoansDialog(); };
   $('#btnSaveLoan').onclick = saveLoan;
   $('#btnDeleteLoan').onclick = deleteLoan;
   $('#btnEditLoan').onclick = () => {
