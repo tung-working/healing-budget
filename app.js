@@ -697,17 +697,13 @@ function renderHomeCards() {
     const due = cardDueInfo(Number(a.dueDay) || 0);
     return { a, unpaid, spent, pend, due };
   }).sort((x, y) => (x.unpaid ? 0 : 1) - (y.unpaid ? 0 : 1) || ((x.due ? x.due.left : 99) - (y.due ? y.due.left : 99)));
-  el.innerHTML = rows.map(({ a, unpaid, spent, pend, due }) => {
-    const urgent = due && unpaid > 0 && due.left <= 5;
-    const dueTxt = due ? (due.left === 0 ? '今日繳款' : `${due.md} 繳款・剩 ${due.left} 天`) : '未設定繳款日';
-    return `<div class="hc-row" data-hc="${a.id}">
-      ${acctIconHtml(a, 34)}
-      <div class="hc-main"><div class="hc-nm">${escapeHtml(a.name)}</div>
-        <div class="hc-sub"><span class="${urgent ? 'hc-urgent' : ''}">${unpaid > 0 ? dueTxt : '已繳清'}</span><span>本月刷卡 ${m(spent)}</span>${pend ? `<span>分期未入帳 ${m(pend)}</span>` : ''}</div></div>
-      <div class="hc-right"><div class="hc-amt ${unpaid ? 'exp' : ''}">${unpaid ? m(unpaid) : '—'}</div>${unpaid ? `<button class="pay-card" data-hpay="${a.id}">繳卡費</button>` : ''}</div>
-    </div>`;
-  }).join('');
-  el.querySelectorAll('[data-hpay]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); const a = state.accounts.find(x => x.id === b.dataset.hpay); openTransferDialog({ to: a.id, amount: round2(-accountBalance(a)) }); }; });
+  const due = rows.filter(r => r.unpaid > 0);
+  if (!due.length) { card.hidden = true; return; }
+  el.innerHTML = due.map(({ a, unpaid, due: d }) => `<div class="hc-line" data-hc="${a.id}">
+      <span class="hc-date ${d && d.left <= 5 ? 'hc-urgent' : ''}">${d ? d.md : '—'}</span>
+      <span class="hc-nm">${escapeHtml(a.name)}</span>
+      <span class="hc-amt exp">應繳 ${m(unpaid)}</span>
+    </div>`).join('');
   el.querySelectorAll('[data-hc]').forEach(r => { r.onclick = () => { acctViewSel = r.dataset.hc; switchView('accounts'); }; });
   $('#btnHomeCardsAll').onclick = () => switchView('accounts');
 }
@@ -1022,6 +1018,7 @@ function renderAccountsView() {
     openTransferDialog({ to: a.id, amount: round2(-accountBalance(a)) });
   }; });
   $$('#acctList .acct-row').forEach(r => { r.onclick = () => { acctViewSel = acctViewSel === r.dataset.a ? null : r.dataset.a; renderAccountsView(); }; });
+  renderInstallments(true);
   // 點某個帳戶 → 下面列它的記錄
   const sel = state.accounts.find(a => a.id === acctViewSel);
   const wrap = $('#acctTxWrap');
@@ -3863,14 +3860,14 @@ function instPlans() {
       done: posted.length, left: round2(list.filter(t => t.date > today).reduce((s, t) => s + t.amount, 0)) };
   }).sort((a, b) => (b.left > 0) - (a.left > 0) || b.list[0].date.localeCompare(a.list[0].date));
 }
-function renderInstallments() {
-  let el = $('#instWrap');
-  if (!el) { el = document.createElement('div'); el.id = 'instWrap'; $('#acctTxWrap').before(el); }
+function renderInstallments(inAcct = false) {
+  let el = inAcct ? $('#instWrapAcct') : $('#instWrap');
+  if (!el) { el = document.createElement('div'); el.id = 'instWrapAcct'; $('#acctTxWrap').before(el); }
   const cards = state.accounts.filter(a => a.type === 'card');
-  if (!cards.length) { el.innerHTML = '<div class="bs-empty">請先在帳戶頁新增信用卡</div>'; return; }
+  if (!cards.length) { el.innerHTML = inAcct ? '' : '<div class="bs-empty">請先在帳戶頁新增信用卡</div>'; return; }
   const plans = instPlans(), hide = state.hideBalance;
-  el.innerHTML = `<div class="card" style="margin:0">
-    <div class="card-head"><div class="card-title">信用卡分期</div><button class="mini-btn ghost" id="btnAddInst">＋ 新增分期</button></div>
+  el.innerHTML = `<div class="card" style="margin:${inAcct ? '0 16px 12px' : '0'}">
+    <div class="card-head"><div class="card-title">信用卡分期</div><button class="mini-btn ghost" data-add-inst>＋ 新增分期</button></div>
     ${plans.length ? plans.map(p => {
       const a = state.accounts.find(x => x.id === p.account);
       return `<div class="inst-row ${p.left ? '' : 'done'}" data-inst="${p.id}">
@@ -3881,7 +3878,7 @@ function renderInstallments() {
       </div>`;
     }).join('') : '<div class="bs-empty">尚無分期</div>'}
   </div>`;
-  $('#btnAddInst').onclick = () => openInstForm();
+  el.querySelector('[data-add-inst]').onclick = () => openInstForm();
   el.querySelectorAll('[data-inst]').forEach(r => { r.onclick = () => openInstForm(r.dataset.inst); });
 }
 let instForm = null;
