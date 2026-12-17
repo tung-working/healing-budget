@@ -601,7 +601,7 @@ function switchView(name) {
   $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.nav === name));
   if (name === 'home') renderHome();
   if (name === 'calendar') renderCalendar();
-  if (name === 'reports') renderReports();
+  if (name === 'budget') renderBudget();
   if (name === 'accounts') renderAccountsView();
   if (name === 'profile') renderProfile();
   if (name === 'shared') renderShared();
@@ -816,14 +816,30 @@ function renderCalendar() {
     c.className = 'cal-day';
     if (dateStr === todayStr) c.classList.add('today');
     if (dateStr === currentDay) c.classList.add('selected');
+    const wdN = (firstDay + d - 1) % 7;
+    if (wdN === 0) c.classList.add('sun'); if (wdN === 6) c.classList.add('sat');
     c.innerHTML = `<span>${d}</span>`;
-    if (dayMap[d]) {
-      const topTag = Object.entries(dayMap[d]).sort((a, b) => b[1] - a[1])[0][0];
-      c.innerHTML += `<span class="day-emoji">${iconHtml(topTag)}</span>`;
-    }
+    // 格子裡直接看到當天花多少／賺多少
+    const dl = monthTx.filter(t => t.date === dateStr);
+    const dE = sumType(dl, 'expense'), dI = sumType(dl, 'income');
+    if (dE) c.innerHTML += `<span class="day-amt exp">-${fmtShort(dE)}</span>`;
+    if (dI) c.innerHTML += `<span class="day-amt inc">+${fmtShort(dI)}</span>`;
+    if (dE || dI) c.classList.add('has');
     c.onclick = () => { currentDay = dateStr; renderCalendar(); };
     grid.appendChild(c);
   }
+
+  // 月總結（點了跳出整年報表）
+  const mInc = sumType(monthTx, 'income'), mExp = sumType(monthTx, 'expense'), mBal = mInc - mExp;
+  $('#calSum').innerHTML = `
+    <button data-yr><small>收入</small><b class="inc">$${fmt(mInc)}</b></button>
+    <button data-yr><small>支出</small><b class="exp">$${fmt(mExp)}</b></button>
+    <button data-yr><small>結餘</small><b>${mBal < 0 ? '-$' : '$'}${fmt(Math.abs(mBal))}</b></button>`;
+  $$('#calSum [data-yr]').forEach(b => { b.onclick = openYearReport; });
+  $('#calRecPane').hidden = calPane !== 'rec';
+  $('#calRepPane').hidden = calPane !== 'rep';
+  $$('#calSwitch button').forEach(b => b.classList.toggle('active', b.dataset.p === calPane));
+  if (calPane === 'rep') renderReports();
 
   // 當日明細
   const dayTx = txInDay(currentDay);
@@ -1046,7 +1062,7 @@ function renderListEditor(sel, kind) {
   if (isAcct) ensureAccounts();
   const list = isAcct ? state.accounts : state.wallets;
   const field = isAcct ? 'account' : 'wallet';
-  const again = () => { renderListEditor(sel, kind); if (currentView === 'home') renderHome(); if (currentView === 'reports') renderReports(); };
+  const again = () => { renderListEditor(sel, kind); if (currentView === 'home') renderHome(); if (currentView === 'calendar') renderCalendar(); };
   const we = $(sel);
   if (!we) return;
   we.innerHTML = '';
@@ -1357,7 +1373,7 @@ function saveEntry() {
   toast(editingId ? '已更新' : '已記錄 ✓');
   if (currentView === 'home') renderHome();
   else if (currentView === 'calendar') renderCalendar();
-  else if (currentView === 'reports') renderReports();
+  else if (currentView === 'budget') renderBudget();
   else if (currentView === 'accounts') renderAccountsView();
 }
 
@@ -1370,7 +1386,7 @@ function deleteEntry() {
   toast('已刪除');
   if (currentView === 'home') renderHome();
   else if (currentView === 'calendar') renderCalendar();
-  else if (currentView === 'reports') renderReports();
+  else if (currentView === 'budget') renderBudget();
 }
 
 // === 新增分類 + Emoji picker ===
@@ -1469,7 +1485,7 @@ function openMonthPicker() {
       closeDialog('dlgMonth');
       if (currentView === 'home') renderHome();
       else if (currentView === 'calendar') renderCalendar();
-      else if (currentView === 'reports') renderReports();
+      else if (currentView === 'budget') renderBudget();
     };
     list.appendChild(cell);
   });
@@ -1477,6 +1493,217 @@ function openMonthPicker() {
 }
 
 // === 預算 ===
+let calPane = 'rec', bgPane = 'budget';
+// === 整年報表（月／年）===
+let yrMode = 'month', yrYear = new Date().getFullYear();
+function openYearReport() {
+  yrYear = Number(currentMonth.slice(0, 4));
+  renderYearReport();
+  openDialog('dlgYear');
+}
+function renderYearReport() {
+  $$('#yrMode button').forEach(b => b.classList.toggle('active', b.dataset.m === yrMode));
+  $('#yrPick').style.visibility = yrMode === 'month' ? 'visible' : 'hidden';
+  $('#yrLbl').textContent = yrYear;
+  const pool = state.transactions.filter(inWallet);
+  const money = (v) => (v < 0 ? '-$' : '$') + fmt(Math.abs(v));
+  let rows = [];
+  if (yrMode === 'month') {
+    const now = todayISO().slice(0, 7);
+    for (let m = 12; m >= 1; m--) {
+      const ym = `${yrYear}-${String(m).padStart(2, '0')}`;
+      if (ym > now && yrYear >= new Date().getFullYear()) continue;
+      const list = pool.filter(t => monthOf(t.date) === ym);
+      rows.push({ key: ym, label: `${m} 月`, inc: sumType(list, 'income'), exp: sumType(list, 'expense') });
+    }
+  } else {
+    const years = [...new Set(pool.map(t => Number(t.date.slice(0, 4))))];
+    years.push(new Date().getFullYear());
+    const lo = Math.min(...years), hi = Math.max(...years);
+    for (let y = hi; y >= lo; y--) {
+      const list = pool.filter(t => t.date.startsWith(y + '-'));
+      rows.push({ key: String(y), label: `${y}`, inc: sumType(list, 'income'), exp: sumType(list, 'expense') });
+    }
+  }
+  const tInc = rows.reduce((a, r) => a + r.inc, 0), tExp = rows.reduce((a, r) => a + r.exp, 0);
+  const n = Math.max(1, rows.length);
+  $('#yrBody').innerHTML = `
+    <div class="yr-hero"><small>${yrMode === 'month' ? yrYear + ' 年結餘' : '全部結餘'}</small><b>${money(tInc - tExp)}</b>
+      <div><span>收入 ${money(tInc)}</span><span>支出 ${money(tExp)}</span></div></div>
+    <table class="yr-table"><thead><tr><th>${yrMode === 'month' ? '月' : '年'}</th><th>收入</th><th>支出</th><th>結餘</th></tr></thead><tbody>
+    ${rows.map(r => `<tr data-k="${r.key}"><td>${r.label}</td><td class="inc">${money(r.inc)}</td><td class="exp">${money(r.exp)}</td><td class="${r.inc - r.exp < 0 ? 'exp' : ''}">${money(r.inc - r.exp)}</td></tr>`).join('')}
+    <tr class="avg"><td>平均</td><td>${money(Math.round(tInc / n))}</td><td>${money(Math.round(tExp / n))}</td><td>${money(Math.round((tInc - tExp) / n))}</td></tr>
+    </tbody></table>`;
+  $$('#yrBody tr[data-k]').forEach(tr => {
+    tr.onclick = () => {
+      if (yrMode === 'year') { yrYear = Number(tr.dataset.k); yrMode = 'month'; renderYearReport(); return; }
+      currentMonth = tr.dataset.k; currentDay = currentMonth + '-01';
+      closeDialog('dlgYear'); renderCalendar();
+    };
+  });
+}
+
+// === 預算頁：月預算 + 分類預算 + 存錢計畫 ===
+function shiftMonth(ym, n) { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
+function goalSaved(g) { return (g.deposits || []).reduce((a, d) => a + d.amount, 0); }
+function renderBudget() {
+  const [y, m] = currentMonth.split('-').map(Number);
+  $('#bgMonthLbl').textContent = `${y}年${m}月`;
+  $('#bgMonthLbl').parentElement.style.display = bgPane === 'budget' ? '' : 'none';
+  $$('#bgSwitch button').forEach(b => b.classList.toggle('active', b.dataset.p === bgPane));
+  const root = $('#budgetRoot');
+  const money = (v) => (v < 0 ? '-$' : '$') + fmt(Math.abs(v));
+  if (bgPane === 'goal') {
+    const goals = state.savingGoals || [];
+    if (!goals.length) {
+      root.innerHTML = `<div class="bg-empty"><div class="big">🐷</div><p>還沒有存錢計畫</p><button class="btn-primary" id="btnGoalNew">＋ 新增存錢計畫</button></div>`;
+    } else {
+      root.innerHTML = goals.map(g => {
+        const saved = goalSaved(g), pct = g.target ? Math.min(100, Math.round(saved / g.target * 100)) : 0;
+        let sub = saved >= g.target ? '🎉 達成了！' : `還差 ${money(g.target - saved)}`;
+        if (g.due && saved < g.target) {
+          const months = Math.max(1, (Number(g.due.slice(0, 4)) - new Date().getFullYear()) * 12 + Number(g.due.slice(5, 7)) - (new Date().getMonth() + 1));
+          sub += `・每月約存 ${money(Math.ceil((g.target - saved) / months))}（${g.due.replace(/-/g, '/')} 前）`;
+        }
+        return `<div class="card goal-card" data-g="${g.id}">
+          <div class="goal-top"><span class="goal-emoji">${g.emoji || '🐷'}</span><div class="goal-nm"><b>${escapeHtml(g.name)}</b><small>${sub}</small></div><button class="goal-add" data-dep="${g.id}">＋ 存一筆</button></div>
+          <div class="bar"><i style="width:${pct}%"></i></div>
+          <div class="goal-num"><span>${money(saved)}</span><span>${pct}%・目標 ${money(g.target)}</span></div>
+        </div>`;
+      }).join('') + `<button class="acct-more" id="btnGoalNew" style="margin:4px 16px;width:calc(100% - 32px)">＋ 新增存錢計畫</button>`;
+    }
+    $('#btnGoalNew').onclick = () => openGoalForm(null);
+    $$('#budgetRoot [data-g]').forEach(c => { c.onclick = (e) => { if (e.target.closest('[data-dep]')) return; openGoalForm(c.dataset.g); }; });
+    $$('#budgetRoot [data-dep]').forEach(b => { b.onclick = () => openGoalDeposit(b.dataset.dep); });
+    return;
+  }
+  const cb = state.catBudgets || {};
+  const exp = state.transactions.filter(t => monthOf(t.date) === currentMonth && t.type === 'expense' && !isTransfer(t));
+  const spent = exp.reduce((a, t) => a + statAmt(t), 0);
+  const cats = Object.keys(cb).filter(k => cb[k] > 0);
+  if (!state.monthlyBudget && !cats.length) {
+    root.innerHTML = `<div class="bg-empty"><div class="big">🎯</div><p>還沒有設定預算</p><button class="btn-primary" id="btnBgSet">立即設定</button></div>`;
+    $('#btnBgSet').onclick = openBudgetDialog;
+    return;
+  }
+  let html = '';
+  if (state.monthlyBudget) {
+    const B = state.monthlyBudget, left = B - spent, pct = Math.min(100, Math.round(spent / B * 100));
+    let perDay = '';
+    if (currentMonth === todayISO().slice(0, 7) && left > 0) {
+      const daysLeft = new Date(y, m, 0).getDate() - new Date().getDate() + 1;
+      perDay = `<small>這個月還有 ${daysLeft} 天，每天約可花 ${money(Math.floor(left / daysLeft))}</small>`;
+    }
+    html += `<div class="card bg-total ${left < 0 ? 'over' : ''}" id="bgTotal">
+      <div class="bg-total-top"><span>本月總預算 ${money(B)}</span><span class="edit">✎</span></div>
+      <b>${left < 0 ? '超支 ' + money(-left) : '還剩 ' + money(left)}</b>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="goal-num"><span>已花 ${money(spent)}</span><span>${Math.round(spent / B * 100)}%</span></div>
+      ${perDay}
+    </div>`;
+  } else {
+    html += `<button class="acct-more" id="bgTotal" style="margin:0 16px 12px;width:calc(100% - 32px)">＋ 設定本月總預算</button>`;
+  }
+  html += `<div class="card" style="margin:0 16px 12px"><div class="card-head"><div class="card-title">分類預算</div></div>`;
+  html += cats.length ? cats.map(tag => {
+    const used = exp.filter(t => t.tag === tag).reduce((a, t) => a + statAmt(t), 0), B = cb[tag], left = B - used;
+    const pct = Math.min(100, Math.round(used / B * 100));
+    return `<div class="cb-row ${left < 0 ? 'over' : pct >= 80 ? 'warn' : ''}" data-cb="${escapeHtml(tag)}">
+      <span class="cb-ico">${iconHtml(tag)}</span>
+      <div class="cb-mid"><div class="cb-line"><b>${escapeHtml(tag)}</b><span>${left < 0 ? '超支 ' + money(-left) : '剩 ' + money(left)}</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div><small>${money(used)} / ${money(B)}</small></div>
+    </div>`;
+  }).join('') : `<div class="empty" style="padding:8px 0"><p>例如：餐飲每月 6,000、娛樂 2,000</p></div>`;
+  html += `<button class="acct-more" id="btnCbNew">＋ 分類預算</button></div>`;
+  root.innerHTML = html;
+  $('#bgTotal').onclick = openBudgetDialog;
+  $('#btnCbNew').onclick = () => openCatBudget(null);
+  $$('#budgetRoot [data-cb]').forEach(r => { r.onclick = () => openCatBudget(r.dataset.cb); });
+}
+let cbTag = null, cbEditing = null;
+function openCatBudget(tag) {
+  cbEditing = tag; cbTag = tag || state.tags.find(t => t !== '轉帳' && !(state.catBudgets || {})[t]) || state.tags[0];
+  $('#cbAmount').value = tag ? state.catBudgets[tag] : '';
+  $('#btnCbDelete').hidden = !tag;
+  const draw = () => {
+    $('#cbTags').innerHTML = state.tags.filter(t => t !== '轉帳').map(t => `<button class="wallet-chip with-ico ${t === cbTag ? 'active' : ''}" data-t="${escapeHtml(t)}">${iconHtml(t)} ${escapeHtml(t)}</button>`).join('');
+    $$('#cbTags [data-t]').forEach(b => { b.onclick = () => { cbTag = b.dataset.t; draw(); }; });
+  };
+  draw();
+  openDialog('dlgCatBudget');
+}
+function saveCatBudget() {
+  const v = Math.round(parseFloat($('#cbAmount').value) || 0);
+  if (v <= 0) { toast('請輸入金額'); return; }
+  state.catBudgets = { ...(state.catBudgets || {}) };
+  if (cbEditing && cbEditing !== cbTag) delete state.catBudgets[cbEditing];
+  state.catBudgets[cbTag] = v;
+  saveData(); closeDialog('dlgCatBudget'); renderBudget();
+}
+function deleteCatBudget() {
+  state.catBudgets = { ...(state.catBudgets || {}) };
+  delete state.catBudgets[cbEditing];
+  saveData(); closeDialog('dlgCatBudget'); renderBudget();
+}
+const GOAL_EMOJI = ['🐷', '✈️', '🏠', '🚗', '💍', '🎓', '👶', '🩺', '📱', '🎁', '🏖️', '💰'];
+let goalEditing = null, goalEmoji = '🐷';
+function openGoalForm(id) {
+  const g = id ? state.savingGoals.find(x => x.id === id) : null;
+  goalEditing = id; goalEmoji = g ? g.emoji : '🐷';
+  $('#goalTitle').textContent = g ? '編輯存錢計畫' : '新增存錢計畫';
+  $('#goalName').value = g ? g.name : '';
+  $('#goalTarget').value = g ? g.target : '';
+  $('#goalDue').value = g ? (g.due || '') : '';
+  $('#btnGoalDelete').hidden = !g;
+  const drawE = () => {
+    $('#goalEmojis').innerHTML = GOAL_EMOJI.map(e => `<button class="${e === goalEmoji ? 'on' : ''}" data-e="${e}">${e}</button>`).join('');
+    $$('#goalEmojis [data-e]').forEach(b => { b.onclick = () => { goalEmoji = b.dataset.e; drawE(); }; });
+  };
+  drawE();
+  const deps = g ? (g.deposits || []).slice().sort((a, b) => b.date.localeCompare(a.date)) : [];
+  $('#goalHistory').innerHTML = deps.length ? `<div class="form-label" style="margin-top:14px">存款紀錄</div>` + deps.map(d =>
+    `<div class="gd-row"><span>${d.date.replace(/-/g, '/')}</span><b class="${d.amount < 0 ? 'exp' : 'inc'}">${d.amount < 0 ? '領出 -' : '+'}$${fmt(Math.abs(d.amount))}</b><button data-del="${d.id}">×</button></div>`).join('') : '';
+  $$('#goalHistory [data-del]').forEach(b => { b.onclick = () => {
+    if (!confirm('刪除這筆？')) return;
+    g.deposits = g.deposits.filter(d => d.id !== b.dataset.del); saveData(); openGoalForm(id); renderBudget();
+  }; });
+  openDialog('dlgGoal');
+}
+function saveGoal() {
+  const name = $('#goalName').value.trim(), target = Math.round(parseFloat($('#goalTarget').value) || 0);
+  if (!name) { toast('請輸入名稱'); return; }
+  if (target <= 0) { toast('請輸入目標金額'); return; }
+  state.savingGoals = state.savingGoals || [];
+  const data = { name, target, due: $('#goalDue').value || '', emoji: goalEmoji };
+  if (goalEditing) Object.assign(state.savingGoals.find(x => x.id === goalEditing), data);
+  else state.savingGoals.push({ id: 'g' + uid(), deposits: [], ...data });
+  saveData(); closeDialog('dlgGoal'); renderBudget();
+}
+function deleteGoal() {
+  if (!confirm('刪除這個存錢計畫？')) return;
+  state.savingGoals = state.savingGoals.filter(x => x.id !== goalEditing);
+  saveData(); closeDialog('dlgGoal'); renderBudget();
+}
+let gdGoal = null, gdKind = 'in';
+function openGoalDeposit(id) {
+  gdGoal = id; gdKind = 'in';
+  const g = state.savingGoals.find(x => x.id === id);
+  $('#gdTitle').textContent = `${g.emoji || '🐷'} ${g.name}`;
+  $('#gdAmount').value = ''; $('#gdDate').value = todayISO();
+  $$('#gdKind button').forEach(b => b.classList.toggle('active', b.dataset.k === 'in'));
+  openDialog('dlgGoalDeposit');
+  setTimeout(() => $('#gdAmount').focus(), 200);
+}
+function saveGoalDeposit() {
+  const v = Math.round(parseFloat($('#gdAmount').value) || 0);
+  if (v <= 0) { toast('請輸入金額'); return; }
+  const g = state.savingGoals.find(x => x.id === gdGoal);
+  g.deposits = g.deposits || [];
+  g.deposits.push({ id: 'd' + uid(), amount: gdKind === 'out' ? -v : v, date: $('#gdDate').value || todayISO() });
+  saveData(); closeDialog('dlgGoalDeposit'); renderBudget();
+  if (goalSaved(g) >= g.target) toast('🎉 「' + g.name + '」達成目標了！'); else toast('已存入');
+}
+
 function openBudgetDialog() {
   $('#inBudget').value = state.monthlyBudget || '';
   openDialog('dlgBudget');
@@ -1488,6 +1715,7 @@ function saveBudget() {
   saveData();
   closeDialog('dlgBudget');
   toast('預算已設定');
+  if (currentView === 'budget') renderBudget();
   if (currentView === 'home') renderHome();
   if (currentView === 'profile') renderProfile();
 }
@@ -1497,6 +1725,7 @@ function clearBudget() {
   saveData();
   closeDialog('dlgBudget');
   toast('預算已取消');
+  if (currentView === 'budget') renderBudget();
   if (currentView === 'home') renderHome();
   if (currentView === 'profile') renderProfile();
 }
@@ -1735,6 +1964,19 @@ function bindEvents() {
   $('#btnRestoreJSON').onclick = importJSON;
   $('#btnClear').onclick = clearAll;
   $('#rowSetBudget').onclick = openBudgetDialog;
+  $$('#calSwitch button').forEach(b => { b.onclick = () => { calPane = b.dataset.p; window.scrollTo(0, 0); renderCalendar(); }; });
+  $$('#bgSwitch button').forEach(b => { b.onclick = () => { bgPane = b.dataset.p; renderBudget(); }; });
+  $('#btnBgPrev').onclick = () => { currentMonth = shiftMonth(currentMonth, -1); renderBudget(); };
+  $('#btnBgNext').onclick = () => { currentMonth = shiftMonth(currentMonth, 1); renderBudget(); };
+  $$('#yrMode button').forEach(b => { b.onclick = () => { yrMode = b.dataset.m; renderYearReport(); }; });
+  $('#yrPrev').onclick = () => { yrYear--; renderYearReport(); };
+  $('#yrNext').onclick = () => { yrYear++; renderYearReport(); };
+  $('#btnCbSave').onclick = saveCatBudget;
+  $('#btnCbDelete').onclick = deleteCatBudget;
+  $('#btnGoalSave').onclick = saveGoal;
+  $('#btnGoalDelete').onclick = deleteGoal;
+  $('#btnGdSave').onclick = saveGoalDeposit;
+  $$('#gdKind button').forEach(b => { b.onclick = () => { gdKind = b.dataset.k; $$('#gdKind button').forEach(x => x.classList.toggle('active', x === b)); }; });
 
   // 紀錄彈窗
   $('#btnSave').onclick = saveEntry;
@@ -1994,7 +2236,7 @@ function rerender() {
   if (a && a.closest && a.closest('.view') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
   if (currentView === 'home') renderHome();
   else if (currentView === 'calendar') renderCalendar();
-  else if (currentView === 'reports') renderReports();
+  else if (currentView === 'budget') renderBudget();
   else if (currentView === 'profile') renderProfile();
   else if (currentView === 'shared') renderShared();
 }
@@ -3112,3 +3354,5 @@ function openIconPicker() {
   document.body.appendChild($('#dlgIconPick'));
   openDialog('dlgIconPick');
 }
+
+function fmtShort(v) { v = Math.round(v); return v >= 100000 ? Math.round(v / 1000) + 'k' : v >= 10000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmt(v); }

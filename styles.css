@@ -689,3 +689,94 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 #acctList .acct-group-title { padding: 14px 4px 6px; }
 #acctList .acct-group-title:first-child { padding-top: 4px; }
 #acctList .acct-row { gap: 12px; }
+
+/* 明細：月總結、記錄/報表切換 */
+.cal-sum { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); margin: 10px 4px 0; padding-top: 10px; }
+.cal-sum button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border-radius: 10px; }
+.cal-sum button:active { background: var(--hover); }
+.cal-sum small { font-size: 12px; color: var(--ink-mute); }
+.cal-sum b { font-family: var(--font-round); font-size: 17px; }
+.cal-sum .inc { color: var(--inc); } .cal-sum .exp { color: var(--exp); }
+.pane-switch { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 40; display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(47,58,72,.16); border: 1px solid var(--line); }
+.pane-switch button { padding: 8px 20px; border-radius: 999px; font-size: 14.5px; font-weight: 700; color: var(--ink-mute); white-space: nowrap; }
+.pane-switch button.active { background: var(--blue-soft); color: var(--blue-deep); }
+.view[data-view="calendar"], .view[data-view="budget"] { padding-bottom: 70px; }
+/* 整年報表 */
+.year-sheet { height: 92vh; height: 92dvh; }
+.yr-pick { display: flex; align-items: center; gap: 4px; color: var(--blue-deep); font-family: var(--font-round); }
+.yr-pick button { width: 26px; height: 30px; font-size: 11px; color: var(--blue-deep); }
+.yr-hero { margin: 4px 16px 12px; border-radius: 18px; background: linear-gradient(135deg, var(--blue), var(--blue-deep)); color: #fff; text-align: center; padding: 14px 12px; }
+.yr-hero small { opacity: .85; font-size: 13px; }
+.yr-hero b { display: block; font-family: var(--font-round); font-size: 30px; margin: 2px 0 6px; }
+.yr-hero div { display: flex; justify-content: space-around; font-size: 13px; opacity: .92; }
+.yr-table { width: calc(100% - 24px); margin: 0 12px; border-collapse: collapse; font-size: 14px; }
+.yr-table th { text-align: left; font-weight: 600; color: var(--ink-mute); font-size: 12.5px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.yr-table td { padding: 11px 4px; border-bottom: 1px solid var(--line); font-family: var(--font-round); font-weight: 700; white-space: nowrap; }
+.yr-table td:first-child { font-family: var(--font-sans); }
+.yr-table tr[data-k] { cursor: pointer; } .yr-table tr[data-k]:active { background: var(--hover); }
+.yr-table .inc { color: var(--inc); } .yr-table .exp { color: var(--exp); }
+.yr-table tr.avg td { background: #FFF8E1; }
+/* 預算頁 */
+.bg-empty { text-align: center; padding: 60px 24px 20px; color: var(--ink-mute); }
+.bg-empty .big { font-size: 52px; }
+.bg-empty p { margin: 8px 0 18px; font-weight: 600; }
+.bar { height: 9px; border-radius: 99px; background: var(--hover); overflow: hidden; margin: 8px 0 6px; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: var(--blue); }
+.bg-total { margin: 0 16px 12px; padding: 16px; cursor: pointer; }
+.bg-total-top { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-mute); font-weight: 600; }
+.bg-total > b { display: block; font-family: var(--font-round); font-size: 26px; margin-top: 4px; color: var(--blue-deep); }
+.bg-total small { display: block; font-size: 12.5px; color: var(--ink-soft); margin-top: 4px; }
+.bg-total.over > b, .cb-row.over .cb-line span { color: var(--exp); }
+.bg-total.over .bar i, .cb-row.over .bar i { background: var(--exp); }
+.cb-row.warn .bar i { background: #E9A23B; }
+.goal-num { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-soft); font-weight: 600; }
+.cb-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.cb-ico { width: 34px; height: 34px; border-radius: 10px; background: var(--hover); display: grid; place-items: center; flex-shrink: 0; }
+.cb-ico img { width: 20px; height: 20px; }
+.cb-mid { flex: 1; min-width: 0; }
+.cb-mid .bar { margin: 5px 0 3px; height: 7px; }
+.cb-mid small { font-size: 12px; color: var(--ink-mute); }
+.cb-line { display: flex; justify-content: space-between; font-size: 14px; }
+.cb-line span { font-weight: 700; color: var(--ink-soft); font-size: 13px; }
+.goal-card { margin: 0 16px 12px; padding: 14px; cursor: pointer; }
+.goal-top { display: flex; align-items: center; gap: 10px; }
+.goal-emoji { font-size: 28px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--blue-soft); flex-shrink: 0; }
+.goal-nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.goal-nm small { font-size: 12px; color: var(--ink-mute); margin-top: 2px; }
+.goal-add { flex-shrink: 0; padding: 7px 12px; border-radius: 999px; background: var(--blue); color: #fff; font-weight: 700; font-size: 13px; }
+.goal-emojis { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 0 16px 8px; }
+.goal-emojis button { width: 40px; height: 40px; border-radius: 12px; font-size: 22px; background: var(--card); }
+.goal-emojis button.on { box-shadow: 0 0 0 2px var(--blue); background: var(--blue-soft); }
+.gd-row { display: flex; align-items: center; gap: 10px; margin: 0 16px; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.gd-row span { flex: 1; color: var(--ink-soft); }
+.gd-row .inc { color: var(--inc); } .gd-row .exp { color: var(--exp); }
+.gd-row button { color: var(--ink-mute); font-size: 18px; width: 26px; }
+
+/* ── 其他頁也有顏色：跟首頁同一組漸層當頁首 ── */
+.view[data-view="calendar"], .view[data-view="accounts"], .view[data-view="budget"], .view[data-view="shared"], .view[data-view="profile"] {
+  background: linear-gradient(180deg, #7FA4D6 0px, #A3BEE6 90px, #D2D0EE 170px, #F3D6E3 230px, var(--bg) 300px) no-repeat;
+  min-height: 100vh;
+}
+.view:not([data-view="home"]) .page-title { color: #fff; text-shadow: 0 1px 2px rgba(45,62,87,.18); }
+.view:not([data-view="home"]) .page-head .icon-btn { background: rgba(255,255,255,.85); }
+.view[data-view="calendar"] .month-bar-label, .view[data-view="budget"] .month-bar-label { color: #fff; text-shadow: 0 1px 2px rgba(45,62,87,.2); }
+/* 日曆格子：淺色方塊、週末上色、金額 */
+.cal-grid { gap: 4px; }
+.cal-day { background: #F5F7FB; justify-content: flex-start; aspect-ratio: auto; min-height: 54px; padding: 5px 0 4px; }
+.cal-day.muted { background: transparent; }
+.cal-day.sun > span:first-child { color: #D0607A; }
+.cal-day.sat > span:first-child { color: #4A7BC0; }
+.cal-day.has { background: #EEF3FB; }
+.cal-day.today { background: #FFE9A8; }
+.cal-day.today > span:first-child { color: #7A5A0E; }
+.cal-day.selected { background: var(--blue); }
+.cal-day.selected > span, .cal-day.selected .day-amt { color: #fff !important; }
+.cal-day .day-amt { font-size: 10px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+.cal-day .day-amt.exp { color: var(--exp); } .cal-day .day-amt.inc { color: var(--inc); }
+.cal-week span:first-child { color: #D0607A; } .cal-week span:last-child { color: #4A7BC0; }
+/* 報表、帳戶、預算卡片加點顏色 */
+.report-stat.income { background: var(--inc-soft); } .report-stat.expense { background: var(--exp-soft); } .report-stat.save { background: var(--blue-soft); }
+.acct-group-title span:first-child { color: var(--blue-deep); }
+.bg-total { background: linear-gradient(135deg, #FFFFFF 40%, #E8F0FB); }
+.goal-card:nth-child(3n+2) .goal-emoji { background: #FFF1D6; }
+.goal-card:nth-child(3n) .goal-emoji { background: #FBE3EC; }
