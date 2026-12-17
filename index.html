@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=61" />
+<link rel="stylesheet" href="styles.css?v=62" />
 </head>
 <body>
 
@@ -555,10 +555,7 @@
 
       <!-- 列表 -->
       <div id="loanList"></div>
-      <div class="loan-bottom">
-        <button data-new-loan="lend">借出</button>
-        <button data-new-loan="borrow">借入</button>
-      </div>
+      <button class="btn-primary" data-new-loan="lend" style="margin-top:12px">＋ 新增借貸</button>
 
     </div>
   </div>
@@ -1056,8 +1053,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=61"></script>
-<script type="module" src="cloud.js?v=61"></script>
+<script src="app.js?v=62"></script>
+<script type="module" src="cloud.js?v=62"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

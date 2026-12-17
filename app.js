@@ -365,7 +365,7 @@ function renderLoansDialog() {
     if (activeLoanTab === 'active') {
       list.innerHTML = `<div class="empty">
         <p>沒有進行中的借貸</p>
-        <small>按下方「借出」或「借入」新增</small>
+        <small>按下方「新增借貸」</small>
       </div>`;
     } else {
       list.innerHTML = `<div class="empty">
