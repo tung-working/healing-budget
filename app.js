@@ -130,6 +130,7 @@ function walletBalance(w, ym = todayISO().slice(0, 7)) {
   let b = walletBudget(w);
   state.transactions.forEach(t => {
     if (t.wallet !== w.id || monthOf(t.date) !== ym) return;
+    if (t.type === 'income' && !isTransfer(t)) return;   // 收入不算進錢包，錢包的錢來自每月預算
     const v = isTransfer(t) ? t.amount : statAmt(t);
     b += t.type === 'income' ? v : -v;
   });
@@ -679,8 +680,15 @@ function renderHome() {
   const WD = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
   $('#heroDate').textContent = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}  ${WD[now.getDay()]}`;
   const wSel = state.wallets.find(x => x.id === currentWallet);
-  const wb = hasWalletBudgets();
-  $('#balanceLbl').textContent = !wb ? '現有的錢（帳戶合計）' : wSel ? `${wSel.name} · 本月還剩` : '全部錢包 · 本月還剩';
+  const monthSpent = sumType(state.transactions.filter(t => monthOf(t.date) === todayISO().slice(0, 7)), 'expense');
+  const totalBudget = state.monthlyBudget || state.wallets.reduce((s2, w) => s2 + walletBudget(w), 0);
+  let heroLbl, heroVal;
+  if (wSel) {
+    if (walletBudget(wSel)) { heroLbl = `${wSel.name} · 本月還剩`; heroVal = walletBalance(wSel); }
+    else { heroLbl = `${wSel.name} · 本月花了`; heroVal = walletSpent(wSel); }
+  } else if (totalBudget) { heroLbl = '本月預算還剩'; heroVal = round2(totalBudget - monthSpent); }
+  else { heroLbl = '現有的錢（帳戶合計）'; heroVal = accountsMoney(); }
+  $('#balanceLbl').textContent = heroLbl;
 
   // 今日
   const today = txInDay(todayISO());
@@ -691,7 +699,7 @@ function renderHome() {
 
   // 餘額（含期初；選信用卡時顯示「本期未繳」）
   const isCard = false;
-  const balance = !wb ? accountsMoney() : wSel ? walletBalance(wSel) : state.wallets.reduce((s, w) => s + walletBalance(w), 0);
+  const balance = heroVal;
   if (isCard) $('#balanceLbl').textContent = `${wSel.name} · 未繳金額`;
   const shown = isCard ? Math.max(0, -balance) : balance;
   const bEl = $('#balanceVal');

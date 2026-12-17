@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=38" />
+<link rel="stylesheet" href="styles.css?v=39" />
 </head>
 <body>
 
@@ -66,7 +66,7 @@
         <div class="month-stats">
           <div class="month-stat income"><div class="lbl">收入</div><div class="val">$<span id="mIncome">0</span></div></div>
           <div class="month-stat expense"><div class="lbl">支出</div><div class="val">$<span id="mExpense">0</span></div></div>
-          <div class="month-stat save"><div class="lbl">存下來</div><div class="val"><span id="mSave">0</span></div></div>
+          <div class="month-stat save"><div class="lbl">結餘</div><div class="val"><span id="mSave">0</span></div></div>
         </div>
         <div class="budget-bar-wrap" id="budgetWrap" style="display:none">
           <div class="budget-bar-head"><span>預算進度</span><span class="val" id="budgetPct">0%</span></div>
@@ -131,7 +131,7 @@
     <div class="report-stats-3">
       <div class="report-stat income"><div class="lbl">總收入</div><div class="val">$<span id="rIncome">0</span></div></div>
       <div class="report-stat expense"><div class="lbl">總支出</div><div class="val">$<span id="rExpense">0</span></div></div>
-      <div class="report-stat save"><div class="lbl">存下來</div><div class="val"><span id="rSave">0</span></div></div>
+      <div class="report-stat save"><div class="lbl">結餘</div><div class="val"><span id="rSave">0</span></div></div>
     </div>
     <div class="card report-card">
       <div class="card-head"><div class="card-title">支出分類比例</div></div>
@@ -880,8 +880,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=38"></script>
-<script type="module" src="cloud.js?v=38"></script>
+<script src="app.js?v=39"></script>
+<script type="module" src="cloud.js?v=39"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
