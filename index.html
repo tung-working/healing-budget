@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=31" />
+<link rel="stylesheet" href="styles.css?v=32" />
 </head>
 <body>
 
@@ -360,6 +360,20 @@
       <div class="yr-pick" id="yrPick"><button id="yrPrev">◀</button><b id="yrLbl"></b><button id="yrNext">▶</button></div>
     </div>
     <div class="dialog-body" id="yrBody"></div>
+  </div>
+</div>
+
+<div class="dialog-bg" id="dlgWalletBudget">
+  <div class="dialog">
+    <div class="dialog-head">
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="title" id="wbTitle">錢包預算</div>
+      <span style="width:34px"></span>
+    </div>
+    <div class="dialog-body">
+      <div class="form-row"><div class="lead">$</div><input id="wbAmount" type="number" inputmode="decimal" placeholder="每月可以花多少（留空＝不設）" /><span class="trail">/ 月</span></div>
+      <button class="btn-primary" id="btnWbSave">儲存</button>
+    </div>
   </div>
 </div>
 
@@ -868,8 +882,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=31"></script>
-<script type="module" src="cloud.js?v=31"></script>
+<script src="app.js?v=32"></script>
+<script type="module" src="cloud.js?v=32"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

@@ -119,11 +119,23 @@ const isTransfer = (t) => t.tag === '轉帳';
 const statAmt = (t) => (t.link && typeof t.link.share === 'number') ? t.link.share : t.amount;
 const sumType = (list, type) => list.filter(t => t.type === type && !isTransfer(t)).reduce((s, t) => s + statAmt(t), 0);
 // 單一帳戶餘額 = 期初 + 收入 − 支出（含轉帳）；信用卡負數 = 未繳
-function walletBalance(w) {
-  let b = Number(w.opening) || 0;
-  state.transactions.forEach(t => { if (t.wallet === w.id) b += t.type === 'income' ? t.amount : -t.amount; });
-  return Math.round(b * 100) / 100;
+// 錢包＝每月預算的信封：本月還剩 = 本月預算 − 本月花的（別的錢包轉進來或記在這個錢包的收入會加上去）
+function walletBudget(w) { return Number((state.walletBudgets || {})[w.id]) || 0; }
+function hasWalletBudgets() { return state.wallets.some(w => walletBudget(w) > 0); }
+function walletSpent(w, ym = todayISO().slice(0, 7)) {
+  return round2(state.transactions.filter(t => t.wallet === w.id && t.type === 'expense' && monthOf(t.date) === ym)
+    .reduce((s, t) => s + (isTransfer(t) ? t.amount : statAmt(t)), 0));
 }
+function walletBalance(w, ym = todayISO().slice(0, 7)) {
+  let b = walletBudget(w);
+  state.transactions.forEach(t => {
+    if (t.wallet !== w.id || monthOf(t.date) !== ym) return;
+    const v = isTransfer(t) ? t.amount : statAmt(t);
+    b += t.type === 'income' ? v : -v;
+  });
+  return round2(b);
+}
+function accountsMoney() { ensureAccounts(); return round2(state.accounts.filter(a => a.type !== 'card').reduce((s, a) => s + accountBalance(a), 0)); }
 
 // === 工具 ===
 const $ = (s) => document.querySelector(s);
@@ -667,7 +679,8 @@ function renderHome() {
   const WD = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
   $('#heroDate').textContent = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}  ${WD[now.getDay()]}`;
   const wSel = state.wallets.find(x => x.id === currentWallet);
-  $('#balanceLbl').textContent = wSel ? `${wSel.name} · 可用餘額` : '全部 · 可用餘額';
+  const wb = hasWalletBudgets();
+  $('#balanceLbl').textContent = !wb ? '現有的錢（帳戶合計）' : wSel ? `${wSel.name} · 本月還剩` : '全部錢包 · 本月還剩';
 
   // 今日
   const today = txInDay(todayISO());
@@ -678,7 +691,7 @@ function renderHome() {
 
   // 餘額（含期初；選信用卡時顯示「本期未繳」）
   const isCard = false;
-  const balance = wSel ? walletBalance(wSel) : state.wallets.reduce((s, w) => s + walletBalance(w), 0);
+  const balance = !wb ? accountsMoney() : wSel ? walletBalance(wSel) : state.wallets.reduce((s, w) => s + walletBalance(w), 0);
   if (isCard) $('#balanceLbl').textContent = `${wSel.name} · 未繳金額`;
   const shown = isCard ? Math.max(0, -balance) : balance;
   const bEl = $('#balanceVal');
@@ -1084,8 +1097,8 @@ function renderListEditor(sel, kind) {
         <button class="del-btn" ${canDelete ? '' : 'disabled style="opacity:0.3"'}>×</button>
       </div>
       <div class="acct-line sub">
-        <span>${card ? '目前未繳' : '期初餘額'}</span>
-        <input class="acct-open" type="number" inputmode="decimal" value="${op ? (card ? -op : op) : ''}" placeholder="0" />
+        <span>${isAcct ? (card ? '目前未繳' : '期初餘額') : '每月預算'}</span>
+        <input class="acct-open" type="number" inputmode="decimal" value="${isAcct ? (op ? (card ? -op : op) : '') : (walletBudget(w) || '')}" placeholder="0" />
       </div>
     `;
     const inp = row.querySelector('.acct-name');
@@ -1111,6 +1124,7 @@ function renderListEditor(sel, kind) {
     };
     opIn.onchange = () => {
       const v = parseFloat(opIn.value) || 0;
+      if (!isAcct) { state.walletBudgets = { ...(state.walletBudgets || {}), [w.id]: Math.max(0, Math.round(v)) }; saveData(); again(); return; }
       list[idx].opening = card ? -Math.abs(v) : v;
       saveData(); again();
     };
@@ -1585,21 +1599,32 @@ function renderBudget() {
   const exp = state.transactions.filter(t => monthOf(t.date) === currentMonth && t.type === 'expense' && !isTransfer(t));
   const spent = exp.reduce((a, t) => a + statAmt(t), 0);
   const cats = Object.keys(cb).filter(k => cb[k] > 0);
-  if (!state.monthlyBudget && !cats.length) {
-    root.innerHTML = `<div class="bg-empty"><div class="big">🎯</div><p>還沒有設定預算</p><button class="btn-primary" id="btnBgSet">立即設定</button></div>`;
-    $('#btnBgSet').onclick = openBudgetDialog;
+  const wSum = state.wallets.reduce((s2, w) => s2 + walletBudget(w), 0);
+  const walletCard = `<div class="card" style="margin:0 16px 12px"><div class="card-head"><div class="card-title">錢包預算</div><small class="muted">每月一開始就有這些錢可以花</small></div>
+    ${state.wallets.map(w => {
+      const B = walletBudget(w), left = walletBalance(w, currentMonth), used = walletSpent(w, currentMonth);
+      const pct = B ? Math.min(100, Math.round(used / B * 100)) : 0;
+      return `<div class="cb-row ${B && left < 0 ? 'over' : pct >= 80 ? 'warn' : ''}" data-wb="${w.id}">
+        <span class="cb-ico">👛</span>
+        <div class="cb-mid"><div class="cb-line"><b>${escapeHtml(w.name)}</b><span>${B ? (left < 0 ? '超支 ' + money(-left) : '剩 ' + money(left)) : '點這裡設預算'}</span></div>
+        ${B ? `<div class="bar"><i style="width:${pct}%"></i></div><small>已花 ${money(used)} / ${money(B)}</small>` : `<small>本月花 ${money(used)}</small>`}</div>
+      </div>`;
+    }).join('')}</div>`;
+  if (!state.monthlyBudget && !cats.length && !wSum) {
+    root.innerHTML = `<div class="bg-empty"><div class="big">🎯</div><p>還沒有設定預算</p><small style="display:block;margin:-8px 0 16px">建議先給每個錢包設每月預算</small></div>` + walletCard;
+    bindWalletBudgetRows();
     return;
   }
-  let html = '';
-  if (state.monthlyBudget) {
-    const B = state.monthlyBudget, left = B - spent, pct = Math.min(100, Math.round(spent / B * 100));
+  let html = walletCard;
+  if (state.monthlyBudget || wSum) {
+    const B = state.monthlyBudget || wSum, left = B - spent, pct = Math.min(100, Math.round(spent / B * 100));
     let perDay = '';
     if (currentMonth === todayISO().slice(0, 7) && left > 0) {
       const daysLeft = new Date(y, m, 0).getDate() - new Date().getDate() + 1;
       perDay = `<small>這個月還有 ${daysLeft} 天，每天約可花 ${money(Math.floor(left / daysLeft))}</small>`;
     }
     html += `<div class="card bg-total ${left < 0 ? 'over' : ''}" id="bgTotal">
-      <div class="bg-total-top"><span>本月總預算 ${money(B)}</span><span class="edit">✎</span></div>
+      <div class="bg-total-top"><span>本月總預算 ${money(B)}${state.monthlyBudget ? '' : '（錢包加總）'}</span><span class="edit">${state.monthlyBudget ? '✎' : ''}</span></div>
       <b>${left < 0 ? '超支 ' + money(-left) : '還剩 ' + money(left)}</b>
       <div class="bar"><i style="width:${pct}%"></i></div>
       <div class="goal-num"><span>已花 ${money(spent)}</span><span>${Math.round(spent / B * 100)}%</span></div>
@@ -1620,9 +1645,27 @@ function renderBudget() {
   }).join('') : `<div class="empty" style="padding:8px 0"><p>例如：餐飲每月 6,000、娛樂 2,000</p></div>`;
   html += `<button class="acct-more" id="btnCbNew">＋ 分類預算</button></div>`;
   root.innerHTML = html;
+  bindWalletBudgetRows();
   $('#bgTotal').onclick = openBudgetDialog;
   $('#btnCbNew').onclick = () => openCatBudget(null);
   $$('#budgetRoot [data-cb]').forEach(r => { r.onclick = () => openCatBudget(r.dataset.cb); });
+}
+function bindWalletBudgetRows() {
+  $$('#budgetRoot [data-wb]').forEach(r => { r.onclick = () => openWalletBudget(r.dataset.wb); });
+}
+let wbEditing = null;
+function openWalletBudget(id) {
+  wbEditing = id;
+  const w = state.wallets.find(x => x.id === id);
+  $('#wbTitle').textContent = `「${w.name}」每月預算`;
+  $('#wbAmount').value = walletBudget(w) || '';
+  openDialog('dlgWalletBudget');
+  setTimeout(() => $('#wbAmount').focus(), 150);
+}
+function saveWalletBudget() {
+  const v = Math.max(0, Math.round(parseFloat($('#wbAmount').value) || 0));
+  state.walletBudgets = { ...(state.walletBudgets || {}), [wbEditing]: v };
+  saveData(); closeDialog('dlgWalletBudget'); renderBudget(); toast(v ? '已設定' : '已取消這個錢包的預算');
 }
 let cbTag = null, cbEditing = null;
 function openCatBudget(tag) {
@@ -1978,6 +2021,7 @@ function bindEvents() {
   $('#yrPrev').onclick = () => { yrYear--; renderYearReport(); };
   $('#yrNext').onclick = () => { yrYear++; renderYearReport(); };
   $('#btnCbSave').onclick = saveCatBudget;
+  $('#btnWbSave').onclick = saveWalletBudget;
   $('#btnCbDelete').onclick = deleteCatBudget;
   $('#btnGoalSave').onclick = saveGoal;
   $('#btnGoalDelete').onclick = deleteGoal;
@@ -3225,7 +3269,8 @@ function renderAccountsCard() {
   el.innerHTML = row('all', '🗂️', '全部', `${state.wallets.length} 個錢包`, (total < 0 ? '-$' : '$') + fmt(total), total < 0 ? 'neg' : '')
     + state.wallets.map(w => {
       const b = walletBalance(w);
-      return row(w.id, '👛', w.name, pinnedWallets().some(x => x.id === w.id) ? '★ 首頁' : '錢包', (b < 0 ? '-$' : '$') + fmt(b), b < 0 ? 'neg' : '');
+      const bud = walletBudget(w);
+      return row(w.id, '👛', w.name, (pinnedWallets().some(x => x.id === w.id) ? '★ 首頁・' : '') + (bud ? `本月預算 $${fmt(bud)}` : `本月花 $${fmt(walletSpent(w))}`), bud ? (b < 0 ? '-$' : '$') + fmt(b) : '未設預算', b < 0 ? 'neg' : (bud ? '' : 'muted'));
     }).join('');
   el.querySelectorAll('.acct-row').forEach(r => {
     r.onclick = () => { currentWallet = r.dataset.w; closeDialog('dlgPickWallet'); renderHome(); };

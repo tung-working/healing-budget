@@ -844,3 +844,6 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .cd-row .bar i { background: #E9A23B; }
 .cd-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--ink-mute); margin-top: 2px; }
 #cardStatCard .card-head small b { font-family: var(--font-round); font-size: 14px; margin-left: 2px; }
+
+#budgetRoot .card-head small.muted { font-size: 11.5px; color: var(--ink-mute); }
+#budgetRoot .card .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
