@@ -1099,10 +1099,9 @@ function renderBarChart() {
 function renderProfile() {
   renderAccountCard();
   refreshBackupStatus();
-  renderWalletEditor('#walletEdit');
-  renderAccountEditor('#acctEdit');
+  $('#walletSummary').textContent = state.wallets.map(w => w.name).join('、');
+  $('#catSummary').textContent = `支出 ${tagsFor('expense').filter(t => t !== '轉帳').length} 個・收入 ${tagsFor('income').length} 個`;
   renderHomeToggles();
-  renderTagEditor();
   $('#budgetSummary').textContent = state.monthlyBudget > 0
     ? `每月 $${fmt(state.monthlyBudget)}`
     : '尚未設定';
@@ -1148,10 +1147,10 @@ function renderListEditor(sel, kind) {
         ${isAcct ? '' : `<button class="pin-btn${pinnedWallets().some(x => x.id === w.id) ? ' on' : ''}" title="首頁顯示">★</button>`}
         <button class="del-btn" ${canDelete ? '' : 'disabled style="opacity:0.3"'}>×</button>
       </div>
-      <div class="acct-line sub">
-        <span>${isAcct ? (card ? '目前未繳' : '期初餘額') : '每月預算'}</span>
-        <input class="acct-open" type="number" inputmode="decimal" value="${isAcct ? (op ? (card ? -op : op) : '') : (walletBudget(w) || '')}" placeholder="0" />
-      </div>
+      ${isAcct ? `<div class="acct-line sub">
+        <span>${card ? '目前未繳' : '期初餘額'}</span>
+        <input class="acct-open" type="number" inputmode="decimal" value="${op ? (card ? -op : op) : ''}" placeholder="0" />
+      </div>` : ''}
     `;
     const inp = row.querySelector('.acct-name');
     const tsel = row.querySelector('.acct-type');
@@ -1174,7 +1173,7 @@ function renderListEditor(sel, kind) {
       if (wasCard !== (tsel.value === 'card') && list[idx].opening) list[idx].opening = -list[idx].opening;
       saveData(); again();
     };
-    opIn.onchange = () => {
+    if (opIn) opIn.onchange = () => {
       const v = parseFloat(opIn.value) || 0;
       if (!isAcct) { state.walletBudgets = { ...(state.walletBudgets || {}), [w.id]: Math.max(0, Math.round(v)) }; saveData(); again(); return; }
       list[idx].opening = card ? -Math.abs(v) : v;
@@ -2045,6 +2044,8 @@ function bindEvents() {
 
   // 我的頁的借貸入口
   $('#rowGoLoans').onclick = openLoansDialog;
+  $('#rowWallets').onclick = () => { renderWalletEditor('#walletEditDlg'); openDialog('dlgWallets'); };
+  $('#rowCats').onclick = () => { tagEditMode = false; renderTagEditor(); openDialog('dlgCats'); };
   $('#btnHomeLoansAll').onclick = openLoansDialog;
 
   // 借貸

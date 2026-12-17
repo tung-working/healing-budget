@@ -944,3 +944,10 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .rc-net b.exp { color: var(--exp); } .rc-net b.inc { color: var(--inc); }
 .inst-row > b.rc-inc { color: var(--inc); }
 #dlgRecur .form-row select, #dlgRecur .form-row input { flex: 1; border: none; background: transparent; font-size: 15.5px; outline: none; color: var(--ink); }
+
+#walletEditDlg .wallet-edit-row.acct { padding: 10px 0; }
+#walletEditDlg .acct-line { align-items: center; }
+#dlgCats .dialog-body { padding-top: 4px; }
+#dlgCats #tagEdit { padding: 0 6px; }
+#dlgCats .tg-cell { background: #fff; box-shadow: 0 1px 4px rgba(40,60,90,.06); }
+#dlgCats .tg-cell.add { background: transparent; box-shadow: none; }

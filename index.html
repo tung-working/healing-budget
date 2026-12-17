@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=54" />
+<link rel="stylesheet" href="styles.css?v=55" />
 </head>
 <body>
 
@@ -200,14 +200,19 @@
       <div class="page-title">我的</div>
     </div>
 
-    <div class="section-title">錢包</div>
-    <div class="profile-card" id="walletEdit"></div>
-
-    <div class="section-title">帳戶（付款方式）</div>
-    <div class="profile-card" id="acctEdit"></div>
-
-    <div class="section-title">分類</div>
-    <div class="profile-card" id="tagEdit"></div>
+    <div class="section-title">設定</div>
+    <div class="profile-card">
+      <div class="profile-row" id="rowWallets">
+        <div class="lead">👛</div>
+        <div class="name">錢包管理<small id="walletSummary"></small></div>
+        <div class="trail">›</div>
+      </div>
+      <div class="profile-row" id="rowCats">
+        <div class="lead">🏷️</div>
+        <div class="name">分類管理<small id="catSummary"></small></div>
+        <div class="trail">›</div>
+      </div>
+    </div>
 
     <div class="section-title">首頁要顯示什麼</div>
     <div class="profile-card" id="homeToggles"></div>
@@ -753,13 +758,23 @@
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:34px"></span>
-      <div class="title">錢包</div>
+      <div class="title">錢包管理</div>
       <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="dialog-body">
       <div class="profile-card" id="walletEditDlg" style="margin:0 16px"></div>
       <button class="btn-primary" data-close>完成</button>
     </div>
+  </div>
+</div>
+<div class="dialog-bg" id="dlgCats">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">分類管理</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body"><div id="tagEdit"></div></div>
   </div>
 </div>
 
@@ -994,8 +1009,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=54"></script>
-<script type="module" src="cloud.js?v=54"></script>
+<script src="app.js?v=55"></script>
+<script type="module" src="cloud.js?v=55"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
