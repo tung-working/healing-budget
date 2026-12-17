@@ -647,7 +647,7 @@ function txAll() {
 // === 首頁 render
 // ============================================
 const HOME_PARTS = [
-  { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
+  { k: 'wallets', name: '錢包快捷鈕' }, { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
 { k: 'recent', name: '最近交易' },
 ];
 function applyHomeParts() {
@@ -820,7 +820,7 @@ function renderHomeWalletChips() {
   const wrap = $('#homeWalletChips');
   if (!wrap) return;
   if (currentWallet !== 'all' && !state.wallets.some(w => w.id === currentWallet)) currentWallet = 'all';
-  const pins = pinnedWallets();
+  const pins = (state.homeHidden || []).includes('wallets') ? [] : pinnedWallets();
   const other = currentWallet !== 'all' && !pins.some(w => w.id === currentWallet) ? state.wallets.find(w => w.id === currentWallet) : null;
   wrap.innerHTML = '';
   const allBtn = document.createElement('button');
@@ -982,9 +982,6 @@ function renderAccountsView() {
     openTransferDialog({ to: a.id, amount: round2(-accountBalance(a)) });
   }; });
   $$('#acctList .acct-row').forEach(r => { r.onclick = () => { acctViewSel = acctViewSel === r.dataset.a ? null : r.dataset.a; renderAccountsView(); }; });
-  renderReimb();
-  renderRecurring();
-  renderInstallments();
   // 點某個帳戶 → 下面列它的記錄
   const sel = state.accounts.find(a => a.id === acctViewSel);
   const wrap = $('#acctTxWrap');
@@ -1099,6 +1096,12 @@ function renderBarChart() {
 function renderProfile() {
   renderAccountCard();
   refreshBackupStatus();
+  const rp = reimbPending();
+  $('#reimbSummary').textContent = rp.length ? `待報銷 ${rp.length} 筆 $${fmt(round2(rp.reduce((x, t) => x + t.amount, 0)))}` : '尚無待報銷';
+  const ip = instPlans().filter(p => p.left);
+  $('#instSummary').textContent = ip.length ? `進行中 ${ip.length} 組` : '尚無分期';
+  const rc = (state.recurring || []).filter(r => r.active !== false);
+  $('#recurSummary').textContent = rc.length ? `${rc.length} 項` : '尚未設定';
   $('#walletSummary').textContent = state.wallets.map(w => w.name).join('、');
   $('#catSummary').textContent = `支出 ${tagsFor('expense').filter(t => t !== '轉帳').length} 個・收入 ${tagsFor('income').length} 個`;
   renderHomeToggles();
@@ -1186,8 +1189,14 @@ function renderListEditor(sel, kind) {
           if (!confirm(used ? `刪除付款方式「${w.name}」？那 ${used} 筆記錄會保留，只是變成沒有付款方式。` : `刪除「${w.name}」？`)) return;
           state.transactions.forEach(t => { if (t.account === w.id) delete t.account; });
         } else {
-          if (!confirm(used > 0 ? `刪除「${w.name}」？此錢包還有 ${used} 筆紀錄會一起刪除！` : `刪除「${w.name}」？`)) return;
-          state.transactions = state.transactions.filter(t => t.wallet !== w.id);
+          if (used && w.name === '未分類') { toast('「未分類」還有紀錄，無法刪除'); return; }
+          if (!confirm(used > 0 ? `確定刪除「${w.name}」？此錢包的 ${used} 筆紀錄將移至「未分類」。` : `確定刪除「${w.name}」？`)) return;
+          if (used) {
+            let un = state.wallets.find(x => x.name === '未分類' && x.id !== w.id);
+            if (!un) { un = { id: 'w_' + uid(), name: '未分類' }; state.wallets.push(un); }
+            state.transactions.forEach(t => { if (t.wallet === w.id) t.wallet = un.id; });
+            (state.recurring || []).forEach(r => { if (r.wallet === w.id) r.wallet = un.id; });
+          }
           if (currentWallet === w.id) currentWallet = 'all';
         }
         list.splice(idx, 1);
@@ -1343,7 +1352,6 @@ function renderEntryWalletChips() {
   $('#entryAcctLabel').textContent = entryType === 'income' ? '存入帳戶' : '付款帳戶';
   // 收入不算進錢包，記收入時不用選錢包
   $('#entryWalletLabel').hidden = wrap.hidden = entryType === 'income';
-  $('#entryReimbRow').hidden = entryType === 'income';
   const aw = $('#entryAcctChips');
   aw.innerHTML = '';
   state.accounts.forEach(a => {
@@ -2044,6 +2052,18 @@ function bindEvents() {
 
   // 我的頁的借貸入口
   $('#rowGoLoans').onclick = openLoansDialog;
+  $('#rowReimb').onclick = () => { reimbTab = 'pending'; renderReimb(); openDialog('dlgReimbList'); };
+  $('#rowInst').onclick = () => { renderInstallments(); openDialog('dlgInstList'); };
+  $('#rowRecur').onclick = () => { renderRecurring(); openDialog('dlgRecurList'); };
+  $('#rowHome').onclick = () => { renderHomeToggles(); openDialog('dlgHome'); };
+  $('#btnReimbAdd').onclick = () => openReimbForm();
+  $('#btnRfSave').onclick = saveReimbForm;
+  $('#btnRfDelete').onclick = () => {
+    if (!rfForm.id || !confirm('確定刪除這筆待報銷？')) return;
+    state.transactions = state.transactions.filter(t => t.id !== rfForm.id);
+    saveData(); closeDialog('dlgReimbForm'); toast('已刪除'); rerender();
+  };
+  $$('#reimbTabs button').forEach(b => { b.onclick = () => { reimbTab = b.dataset.r; renderReimb(); }; });
   $('#rowWallets').onclick = () => { renderWalletEditor('#walletEditDlg'); openDialog('dlgWallets'); };
   $('#rowCats').onclick = () => { tagEditMode = false; renderTagEditor(); openDialog('dlgCats'); };
   $('#btnHomeLoansAll').onclick = openLoansDialog;
@@ -2374,6 +2394,9 @@ function rerender() {
   else if (currentView === 'profile') renderProfile();
   else if (currentView === 'shared') renderShared();
   else if (currentView === 'accounts') renderAccountsView();
+  if ($('#dlgReimbList').classList.contains('show')) renderReimb();
+  if ($('#dlgInstList').classList.contains('show')) renderInstallments();
+  if ($('#dlgRecurList').classList.contains('show')) renderRecurring();
 }
 
 // ============================================
@@ -3611,24 +3634,68 @@ function fmtShort(v) { v = Math.round(v); return v >= 100000 ? Math.round(v / 10
 
 // 信用卡副標：剩餘額度＋幾號繳／幾天後要繳
 // === 報銷：代墊款，帳戶照扣，不算支出；公司還錢 → 勾選後入帳（記成轉帳，不算收入）===
-let reimbSel = null;
+let reimbSel = null, reimbTab = 'pending';
 function reimbPending() { return state.transactions.filter(t => t.reimb && t.reimb.status !== 'done').sort((a, b) => a.date.localeCompare(b.date)); }
 function renderReimb() {
   let el = $('#reimbWrap');
   if (!el) { el = document.createElement('div'); el.id = 'reimbWrap'; $('#acctTxWrap').before(el); }
+  $$('#reimbTabs button').forEach(b => b.classList.toggle('active', b.dataset.r === reimbTab));
+  $('#btnReimbAdd').hidden = reimbTab === 'done';
+  if (reimbTab === 'done') {
+    const done = state.transactions.filter(t => t.reimb && t.reimb.status === 'done').sort((a, b) => b.date.localeCompare(a.date));
+    el.innerHTML = done.length ? `<div class="card" style="margin:0">${done.map(t => `<div class="rb-row"><span class="rb-nm">${escapeHtml(t.note || t.tag)}<small>${t.date.slice(5).replace('-', '/')}・${escapeHtml(t.tag)}${t.reimb.at ? '・入帳 ' + t.reimb.at.slice(5).replace('-', '/') : ''}</small></span><b style="color:var(--ink-soft)">$${fmt(t.amount)}</b></div>`).join('')}</div>` : '<div class="bs-empty">尚無已報銷紀錄</div>';
+    return;
+  }
   const list = reimbPending();
-  if (!list.length) { el.innerHTML = ''; reimbSel = null; return; }
+  if (!list.length) { el.innerHTML = '<div class="bs-empty">尚無待報銷<br><small>先幫公司墊付的款項，按下方「新增待報銷」</small></div>'; reimbSel = null; return; }
   if (!reimbSel) reimbSel = new Set(list.map(t => t.id));
   const sel = list.filter(t => reimbSel.has(t.id));
   const sum = round2(sel.reduce((s2, t) => s2 + t.amount, 0)), all = round2(list.reduce((s2, t) => s2 + t.amount, 0));
-  el.innerHTML = `<div class="card" style="margin:0 16px 12px">
+  el.innerHTML = `<div class="card" style="margin:0">
     <div class="card-head"><div class="card-title">待報銷</div><small class="muted">合計 <b class="exp">$${fmt(all)}</b></small></div>
     ${list.map(t => `<label class="rb-row"><input type="checkbox" data-rb="${t.id}" ${reimbSel.has(t.id) ? 'checked' : ''} />
-      <span class="rb-nm">${escapeHtml(t.note || t.tag)}<small>${t.date.slice(5).replace('-', '/')}・${escapeHtml(t.tag)}</small></span><b>$${fmt(t.amount)}</b></label>`).join('')}
+      <span class="rb-nm" data-rbedit="${t.id}">${escapeHtml(t.note || t.tag)}<small>${t.date.slice(5).replace('-', '/')}・${escapeHtml(t.tag)}</small></span><b>$${fmt(t.amount)}</b></label>`).join('')}
     <button class="btn-primary" id="btnReimbIn" ${sel.length ? '' : 'disabled'} style="margin-top:10px">已報銷入帳（${sel.length} 筆 $${fmt(sum)}）</button>
   </div>`;
   el.querySelectorAll('[data-rb]').forEach(cb => { cb.onchange = () => { cb.checked ? reimbSel.add(cb.dataset.rb) : reimbSel.delete(cb.dataset.rb); renderReimb(); }; });
   $('#btnReimbIn').onclick = () => openReimbIn(sel.map(t => t.id), sum);
+  el.querySelectorAll('[data-rbedit]').forEach(n => { n.onclick = (e) => { e.preventDefault(); openReimbForm(n.dataset.rbedit); }; });
+}
+let rfForm = null;
+function openReimbForm(id = null) {
+  const t = id ? state.transactions.find(x => x.id === id) : null;
+  const accts = ensureAccounts();
+  rfForm = { id, account: t ? t.account : ((accts.find(a => a.type === 'cash') || accts[0] || {}).id || '') };
+  $('#dlgReimbForm .title').textContent = t ? '編輯待報銷' : '新增待報銷';
+  $('#rfName').value = t ? (t.note || '') : '';
+  $('#rfAmount').value = t ? t.amount : '';
+  $('#rfDate').value = t ? t.date : todayISO();
+  const tags = tagsFor('expense').filter(x => x !== '轉帳');
+  const cur = t ? t.tag : '其他';
+  $('#rfTag').innerHTML = (tags.includes(cur) ? tags : [cur, ...tags]).map(x => `<option ${x === cur ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('');
+  $('#btnRfDelete').hidden = !t;
+  const draw = () => {
+    $('#rfAccts').innerHTML = accts.map(a => `<button class="wallet-chip with-ico ${a.id === rfForm.account ? 'active' : ''}" data-rf="${a.id}">${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
+    $$('#rfAccts [data-rf]').forEach(b => { b.onclick = () => { rfForm.account = b.dataset.rf; draw(); }; });
+  };
+  draw();
+  openDialog('dlgReimbForm');
+}
+function saveReimbForm() {
+  const name = $('#rfName').value.trim(), amount = parseFloat($('#rfAmount').value);
+  if (!name) { toast('請輸入項目'); return; }
+  if (!amount || amount <= 0) { toast('請輸入金額'); return; }
+  const data = { type: 'expense', amount: round2(amount), tag: $('#rfTag').value, note: name, date: $('#rfDate').value || todayISO(), account: rfForm.account || undefined };
+  if (!data.account) delete data.account;
+  if (rfForm.id) {
+    const t = state.transactions.find(x => x.id === rfForm.id);
+    Object.assign(t, data);
+  } else {
+    const w = currentWallet !== 'all' && state.wallets.some(x => x.id === currentWallet) ? currentWallet : (state.wallets[0] || {}).id || '';
+    state.transactions.push({ id: uid(), wallet: w, ...data, reimb: { status: 'pending' } });
+  }
+  reimbSel = null;
+  saveData(); closeDialog('dlgReimbForm'); toast('已儲存'); rerender();
 }
 function openReimbIn(ids, sum) {
   const accts = ensureAccounts().filter(a => a.type !== 'card');
@@ -3683,7 +3750,7 @@ function renderRecurring() {
   const list = state.recurring || [];
   const mon = (r) => r.type === 'income' ? r.amount : -r.amount;
   const net = round2(list.filter(r => r.active !== false).reduce((s2, r) => s2 + mon(r), 0));
-  el.innerHTML = `<div class="card" style="margin:0 16px 12px">
+  el.innerHTML = `<div class="card" style="margin:0">
     <div class="card-head"><div class="card-title">固定收支</div><button class="mini-btn ghost" id="btnAddRecur">＋ 新增</button></div>
     ${list.length ? list.map(r => {
       const a = state.accounts.find(x => x.id === r.account);
@@ -3760,9 +3827,9 @@ function renderInstallments() {
   let el = $('#instWrap');
   if (!el) { el = document.createElement('div'); el.id = 'instWrap'; $('#acctTxWrap').before(el); }
   const cards = state.accounts.filter(a => a.type === 'card');
-  if (!cards.length) { el.innerHTML = ''; return; }
+  if (!cards.length) { el.innerHTML = '<div class="bs-empty">請先在帳戶頁新增信用卡</div>'; return; }
   const plans = instPlans(), hide = state.hideBalance;
-  el.innerHTML = `<div class="card" style="margin:0 16px 12px">
+  el.innerHTML = `<div class="card" style="margin:0">
     <div class="card-head"><div class="card-title">信用卡分期</div><button class="mini-btn ghost" id="btnAddInst">＋ 新增分期</button></div>
     ${plans.length ? plans.map(p => {
       const a = state.accounts.find(x => x.id === p.account);

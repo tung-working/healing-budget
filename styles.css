@@ -951,3 +951,13 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 #dlgCats #tagEdit { padding: 0 6px; }
 #dlgCats .tg-cell { background: #fff; box-shadow: 0 1px 4px rgba(40,60,90,.06); }
 #dlgCats .tg-cell.add { background: transparent; box-shadow: none; }
+
+.menu-list { display: flex; flex-direction: column; gap: 10px; margin: 4px 14px 18px; }
+.menu-big { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; background: var(--card); border-radius: 18px; box-shadow: var(--sh); text-align: left; }
+.menu-big:active { background: var(--hover); }
+.mb-ico { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; font-size: 21px; flex-shrink: 0; color: var(--blue-deep); font-weight: 700; }
+.mb-nm { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.mb-nm small { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink-mute); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-nm small:empty { display: none; }
+.mb-arrow { color: var(--ink-mute); font-size: 22px; }
+.bs-empty small { color: var(--ink-mute); font-size: 12px; }

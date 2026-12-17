@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=55" />
+<link rel="stylesheet" href="styles.css?v=56" />
 </head>
 <body>
 
@@ -200,35 +200,15 @@
       <div class="page-title">我的</div>
     </div>
 
-    <div class="section-title">設定</div>
-    <div class="profile-card">
-      <div class="profile-row" id="rowWallets">
-        <div class="lead">👛</div>
-        <div class="name">錢包管理<small id="walletSummary"></small></div>
-        <div class="trail">›</div>
-      </div>
-      <div class="profile-row" id="rowCats">
-        <div class="lead">🏷️</div>
-        <div class="name">分類管理<small id="catSummary"></small></div>
-        <div class="trail">›</div>
-      </div>
-    </div>
-
-    <div class="section-title">首頁要顯示什麼</div>
-    <div class="profile-card" id="homeToggles"></div>
-
-    <div class="section-title">更多</div>
-    <div class="profile-card">
-      <div class="profile-row" id="rowGoLoans">
-        <div class="lead">💳</div>
-        <div class="name">借貸紀錄<small id="loanSummary">尚無借貸</small></div>
-        <div class="trail">›</div>
-      </div>
-      <div class="profile-row" id="rowSetBudget">
-        <div class="lead">🎯</div>
-        <div class="name">月預算<small id="budgetSummary">尚未設定</small></div>
-        <div class="trail">›</div>
-      </div>
+    <div class="menu-list">
+      <button class="menu-big" id="rowGoLoans"><span class="mb-ico" style="background:#E3EEFB">⇄</span><span class="mb-nm">借出／借入<small id="loanSummary"></small></span><span class="mb-arrow">›</span></button>
+      <button class="menu-big" id="rowReimb"><span class="mb-ico" style="background:#FDF1DC">🧾</span><span class="mb-nm">報銷<small id="reimbSummary"></small></span><span class="mb-arrow">›</span></button>
+      <button class="menu-big" id="rowInst"><span class="mb-ico" style="background:#E3EEFB">💳</span><span class="mb-nm">信用卡分期<small id="instSummary"></small></span><span class="mb-arrow">›</span></button>
+      <button class="menu-big" id="rowRecur"><span class="mb-ico" style="background:#EEE6FA">🔄</span><span class="mb-nm">固定收支<small id="recurSummary"></small></span><span class="mb-arrow">›</span></button>
+      <button class="menu-big" id="rowWallets"><span class="mb-ico" style="background:#FBE6EC">👛</span><span class="mb-nm">錢包管理<small id="walletSummary"></small></span><span class="mb-arrow">›</span></button>
+      <button class="menu-big" id="rowCats"><span class="mb-ico" style="background:#FDF1DC">🏷️</span><span class="mb-nm">分類管理<small id="catSummary"></small></span><span class="mb-arrow">›</span></button>
+      <button class="menu-big" id="rowSetBudget"><span class="mb-ico" style="background:#E2F4EA">🎯</span><span class="mb-nm">月預算<small id="budgetSummary"></small></span><span class="mb-arrow">›</span></button>
+      <button class="menu-big" id="rowHome"><span class="mb-ico" style="background:#E3EEFB">🏠</span><span class="mb-nm">首頁顯示設定</span><span class="mb-arrow">›</span></button>
     </div>
 
     <div class="section-title">帳號</div>
@@ -289,7 +269,7 @@
       <div class="wallet-chips" id="entryWalletChips"></div>
       <div class="form-label" id="entryAcctLabel">付款方式</div>
       <div class="wallet-chips" id="entryAcctChips"></div>
-      <label class="reimb-row" id="entryReimbRow"><span>報銷<small>代墊款，不計入支出與預算</small></span><input type="checkbox" class="switch" id="entryReimb" /></label>
+      <label class="reimb-row" id="entryReimbRow" style="display:none"><span>報銷<small>代墊款，不計入支出與預算</small></span><input type="checkbox" class="switch" id="entryReimb" /></label>
     </div>
     <div class="entry-bottom">
       <div class="entry-amt-row">
@@ -329,6 +309,69 @@
 </div>
 
 <!-- ============== Dialog: 新增分類 ============== -->
+<div class="dialog-bg" id="dlgWallets">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">錢包管理</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <div class="profile-card" id="walletEditDlg" style="margin:0 16px"></div>
+      <button class="btn-primary" data-close>完成</button>
+    </div>
+  </div>
+</div>
+<div class="dialog-bg" id="dlgCats">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">分類管理</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body"><div id="tagEdit"></div></div>
+  </div>
+</div>
+<div class="dialog-bg" id="dlgReimbList">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">報銷</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body"><div class="seg" id="reimbTabs" style="margin-bottom:12px"><button data-r="pending" class="active">待報銷</button><button data-r="done">已報銷</button></div><div id="reimbWrap"></div><button class="btn-primary" id="btnReimbAdd" style="margin-top:12px">＋ 新增待報銷</button></div>
+  </div>
+</div>
+<div class="dialog-bg" id="dlgInstList">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">信用卡分期</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body"><div id="instWrap"></div></div>
+  </div>
+</div>
+<div class="dialog-bg" id="dlgRecurList">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">固定收支</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body"><div id="recurWrap"></div></div>
+  </div>
+</div>
+<div class="dialog-bg" id="dlgHome">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">首頁顯示設定</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body"><div class="profile-card" id="homeToggles" style="margin:0"></div></div>
+  </div>
+</div>
 <div class="dialog-bg" id="dlgNewTag">
   <div class="dialog">
     <div class="dialog-head">
@@ -617,6 +660,28 @@
 </div>
 
 <!-- ============== Dialog: 轉帳 ============== -->
+<div class="dialog-bg" id="dlgReimbForm">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span style="width:34px"></span>
+      <div class="title">新增待報銷</div>
+      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <div class="form-label">項目</div>
+      <div class="form-row"><input id="rfName" placeholder="例如：公司文具" maxlength="30" /></div>
+      <div class="form-label">金額</div>
+      <div class="form-row"><input id="rfAmount" type="number" inputmode="decimal" placeholder="0" /><span class="trail">元</span></div>
+      <div class="form-label">分類</div>
+      <div class="form-row"><select id="rfTag"></select></div>
+      <div class="form-label">日期</div>
+      <div class="form-row"><input id="rfDate" type="date" /></div>
+      <div class="form-label">付款帳戶</div>
+      <div class="wallet-chips st-accts" id="rfAccts"></div>
+      <button class="btn-primary" id="btnRfSave" style="margin-top:14px">儲存</button>
+      <button class="btn-danger-ghost" id="btnRfDelete" hidden>刪除</button></div>
+  </div>
+</div>
 <div class="dialog-bg" id="dlgRecur">
   <div class="dialog">
     <div class="dialog-head">
@@ -754,29 +819,6 @@
   </div>
 </div>
 
-<div class="dialog-bg" id="dlgWallets">
-  <div class="dialog">
-    <div class="dialog-head">
-      <span style="width:34px"></span>
-      <div class="title">錢包管理</div>
-      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-    <div class="dialog-body">
-      <div class="profile-card" id="walletEditDlg" style="margin:0 16px"></div>
-      <button class="btn-primary" data-close>完成</button>
-    </div>
-  </div>
-</div>
-<div class="dialog-bg" id="dlgCats">
-  <div class="dialog">
-    <div class="dialog-head">
-      <span style="width:34px"></span>
-      <div class="title">分類管理</div>
-      <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-    <div class="dialog-body"><div id="tagEdit"></div></div>
-  </div>
-</div>
 
 <div class="dialog-bg" id="dlgAcctForm">
   <div class="dialog">
@@ -1009,8 +1051,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=55"></script>
-<script type="module" src="cloud.js?v=55"></script>
+<script src="app.js?v=56"></script>
+<script type="module" src="cloud.js?v=56"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
