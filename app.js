@@ -2472,6 +2472,7 @@ function bookTotal(book) {
   return round2((bookItems[book.id] || []).filter(isExp).reduce((s, it) => s + it.amount, 0));
 }
 
+let bookKind = 'split';   // 分帳頁上方切換：分帳（含公基金）／共享帳本
 function renderShared() {
   const root = $('#sharedRoot');
   const book = currentBookId && books.find(b => b.id === currentBookId);
@@ -2491,10 +2492,12 @@ function renderShared() {
     $('#btnSharedLogin').onclick = showAuth;
     return;
   }
-  if (books.length === 0) {
-    html += `<div class="card" style="margin:0 14px"><div class="empty"><p>還沒有分帳</p><small>按右上 ＋ 建一本，再把邀請連結傳給對方</small></div></div>`;
+  html += `<div class="pane-switch" id="bookKindSwitch"><button data-k="split" class="${bookKind === 'split' ? 'active' : ''}">分帳</button><button data-k="shared" class="${bookKind === 'shared' ? 'active' : ''}">共享帳本</button></div>`;
+  const shown = books.filter(b => !!b.shared === (bookKind === 'shared'));
+  if (shown.length === 0) {
+    html += `<div class="card" style="margin:0 14px"><div class="empty"><p>尚無${bookKind === 'shared' ? '共享帳本' : '分帳'}</p></div></div>`;
   } else {
-    html += books.map(b => {
+    html += shown.map(b => {
       const me = myMemberId(b);
       const bal = bookBalances(b);
       let side = `<div class="amt">$${fmt2(bookTotal(b))}</div><small>總花費</small>`;
@@ -2524,7 +2527,8 @@ function renderShared() {
     <button class="mini-btn" id="btnJoin">加入</button>
   </div>`;
   root.innerHTML = html;
-  $('#btnNewBook').onclick = () => openBookForm(null);
+  $('#btnNewBook').onclick = () => { openBookForm(null); if (bookKind === 'shared') { bookForm.shared = true; bookForm.fund = false; renderBookForm(); } };
+  $$('#bookKindSwitch [data-k]').forEach(b => { b.onclick = () => { bookKind = b.dataset.k; renderShared(); }; });
   root.querySelectorAll('.book-card').forEach(el => {
     el.onclick = () => { currentBookId = el.dataset.book; bookTab = 'items'; window.scrollTo(0, 0); renderShared(); };
   });
@@ -2543,6 +2547,7 @@ function sharedMonth(book, ym = todayISO().slice(0, 7)) {
   return { spent, budget, left: round2(budget - spent) };
 }
 function renderBookDetail(root, book) {
+  bookKind = book.shared ? 'shared' : 'split';
   if (book.shared && bookTab === 'settle') bookTab = 'items';
   const items = (bookItems[book.id] || []).slice().sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
   const me = myMemberId(book);
