@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=44" />
+<link rel="stylesheet" href="styles.css?v=45" />
 </head>
 <body>
 
@@ -618,6 +618,8 @@
       <div class="form-row"><input id="instTotal" type="number" inputmode="decimal" placeholder="0" /><span class="trail">元</span></div>
       <div class="form-label">期數</div>
       <div class="form-row"><input id="instN" type="number" inputmode="numeric" value="12" /><span class="trail">期</span></div>
+      <div class="form-label">首期金額（不填自動算）</div>
+      <div class="form-row"><input id="instFirst" type="number" inputmode="decimal" placeholder="自動" /><span class="trail">元</span></div>
       <div class="inst-per" id="instPer"></div>
       <div class="form-label">首期入帳日</div>
       <div class="form-row"><input id="instDate" type="date" /></div>
@@ -926,8 +928,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=44"></script>
-<script type="module" src="cloud.js?v=44"></script>
+<script src="app.js?v=45"></script>
+<script type="module" src="cloud.js?v=45"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

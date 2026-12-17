@@ -3584,7 +3584,8 @@ function openInstForm(planId = null) {
   $('#instTotal').value = p ? p.total : '';
   $('#instN').value = p ? p.n : 12;
   $('#instDate').value = p ? p.list[0].date : todayISO();
-  ['#instName', '#instTotal', '#instN', '#instDate'].forEach(q => { $(q).disabled = !!p; });
+  $('#instFirst').value = p && p.list[0].amount !== p.list[p.list.length - 1].amount ? p.list[0].amount : '';
+  ['#instName', '#instTotal', '#instN', '#instDate', '#instFirst'].forEach(q => { $(q).disabled = !!p; });
   $('#btnInstSave').hidden = !!p;
   $('#btnInstDelete').hidden = !p;
   const drawCards = () => {
@@ -3598,10 +3599,22 @@ function openInstForm(planId = null) {
   $('#instList').innerHTML = p ? `<div class="tx-card">${p.list.map(t => txItemHtml(t)).join('')}</div>` : '';
   const upd = () => {
     const tot = parseFloat($('#instTotal').value) || 0, n = parseInt($('#instN').value) || 0;
-    $('#instPer').textContent = tot > 0 && n > 0 ? `每期約 $${fmt(Math.floor(tot / n))}` : '';
+    const sp = instSplit(tot, n, parseFloat($('#instFirst').value));
+    $('#instPer').textContent = sp ? `首期 $${fmt(sp[0])}，之後每期 $${fmt(sp[1])}${sp[2] !== sp[1] ? `，末期 $${fmt(sp[2])}` : ''}` : '';
   };
-  $('#instTotal').oninput = $('#instN').oninput = upd; upd();
+  $('#instTotal').oninput = $('#instN').oninput = $('#instFirst').oninput = upd; upd();
   openDialog('dlgInst');
+}
+// 回傳 [首期, 中間每期, 末期]；有填首期就用它，其餘平均，零頭放末期
+function instSplit(total, n, first) {
+  if (!(total > 0) || !(n >= 2)) return null;
+  if (first > 0) {
+    if (first >= total) return null;
+    const per = Math.floor((total - first) / (n - 1));
+    return [round2(first), per, round2(total - first - per * (n - 2))];
+  }
+  const per = Math.floor(total / n);
+  return [round2(total - per * (n - 1)), per, per];
 }
 function addMonthsISO(iso, k) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -3619,11 +3632,12 @@ function saveInst() {
   if (!total || total <= 0) { toast('請輸入總額'); return; }
   if (!n || n < 2 || n > 60) { toast('期數 2–60'); return; }
   const tag = $('#instTag').value || '購物';
-  const per = Math.floor(total / n), first = round2(total - per * (n - 1));   // 零頭放第一期（銀行通常這樣算）
+  const sp = instSplit(total, n, parseFloat($('#instFirst').value));
+  if (!sp) { toast('首期金額要小於總額'); return; }
   const g = uid();
   const wal = (state.wallets.find(w => w.id === currentWallet) || state.wallets[0] || {}).id || '';
   for (let i = 0; i < n; i++) {
-    state.transactions.push({ id: g + '_' + i, wallet: wal, account: instForm.card, type: 'expense', amount: i === 0 ? first : per, tag,
+    state.transactions.push({ id: g + '_' + i, wallet: wal, account: instForm.card, type: 'expense', amount: i === 0 ? sp[0] : i === n - 1 ? sp[2] : sp[1], tag,
       note: `${name}（${i + 1}/${n}）`.slice(0, 50), date: addMonthsISO(start, i), inst: { g, i, n, name, total } });
   }
   saveData(); closeDialog('dlgInst'); toast('已新增分期'); rerender();
