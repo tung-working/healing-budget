@@ -2812,14 +2812,15 @@ const LINK_WALLET_KEY = 'hb-link-wallet';
 function linkedTx(itemId) { return state.transactions.find(t => t.id === 'bk_' + itemId); }
 function defaultLinkWallet() {
   const w = localStorage.getItem(LINK_WALLET_KEY);
-  return w === 'none' ? '' : (ensureAccounts().some(x => x.id === w) ? w : state.accounts[0].id);
+  // 上次選「不記到個人帳」也不沿用，避免之後漏記；預設回到上次用的帳戶
+  return ensureAccounts().some(x => x.id === w) ? w : defaultAccount();
 }
 function renderLinkWallet(wrapSel, pickSel, show, cur, onPick) {
   $(wrapSel).hidden = !show;
   if (!show) return;
   const w = $(pickSel);
   w.innerHTML = '';
-  [{ id: '', name: '不記到個人帳' }, ...ensureAccounts().map(x => ({ id: x.id, name: x.name, a: x }))].forEach(o => {
+  [...ensureAccounts().map(x => ({ id: x.id, name: x.name, a: x })), { id: '', name: '不記到個人帳' }].forEach(o => {
     const b = document.createElement('button');
     b.type = 'button';
     if (o.a) { b.innerHTML = `${acctIconHtml(o.a, 18)} ${escapeHtml(o.name)}`; b.classList.add('with-ico'); } else b.textContent = o.name;
@@ -2866,7 +2867,7 @@ async function saveSettle() {
 function syncLinkedTx(book, item, walletId, share, tag, title) {
   const id = 'bk_' + item.id;
   const i = state.transactions.findIndex(t => t.id === id);
-  localStorage.setItem(LINK_WALLET_KEY, walletId || 'none');
+  if (walletId) localStorage.setItem(LINK_WALLET_KEY, walletId);
   if (!walletId) { if (i >= 0) { state.transactions.splice(i, 1); saveData(); } return; }
   const wal = (state.wallets.find(w => w.id === currentWallet) || state.wallets[0] || {}).id || '';
   const tx = { id, wallet: wal, account: walletId, type: 'expense', amount: item.amount, tag, note: `${book.name}・${title}`.slice(0, 50), date: item.date,
