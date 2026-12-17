@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=28" />
+<link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body>
 
@@ -149,7 +149,7 @@
     </div>
   </div>
 
-  <!-- ============== 共同帳本 ============== -->
+  <!-- ============== 分帳 ============== -->
   <div class="view" data-view="shared">
     <div id="sharedRoot"></div>
   </div>
@@ -246,7 +246,7 @@
   </button>
   <button class="nav-item" data-nav="shared">
     <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2c3.2-.4 5.5 1.8 5.5 5"/></svg></span>
-    <span>共同</span>
+    <span>分帳</span>
   </button>
   <button class="nav-item" data-nav="budget">
     <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></span>
@@ -702,12 +702,12 @@
   </div>
 </div>
 
-<!-- ============== Dialog: 共同帳本 新增/編輯 ============== -->
+<!-- ============== Dialog: 分帳 新增/編輯 ============== -->
 <div class="dialog-bg" id="dlgBook">
   <div class="dialog">
     <div class="dialog-head">
       <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="title" id="bookFormTitle">新增共同帳本</div>
+      <div class="title" id="bookFormTitle">新增分帳</div>
       <button class="dialog-close" id="btnDeleteBook" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/></svg></button>
     </div>
     <div class="dialog-body">
@@ -847,7 +847,7 @@
       <p>個人・共享・財務管理<br/>各自記帳，一起規劃未來。</p>
     </div>
     <div class="auth-card">
-      <div class="auth-join" id="authJoinHint" hidden>登入後就會加入共同帳本</div>
+      <div class="auth-join" id="authJoinHint" hidden>登入後就會加入分帳</div>
       <button class="auth-btn google" id="btnGoogle">
         <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
         用 Google 登入
@@ -867,8 +867,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=28"></script>
-<script type="module" src="cloud.js?v=28"></script>
+<script src="app.js?v=29"></script>
+<script type="module" src="cloud.js?v=29"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

@@ -68,7 +68,7 @@ let walletEditTarget = '#walletEdit';
 let cloudReady = false;            // 雲端個人帳第一次載入完成
 const MODE_KEY = 'hb-mode';          // 'local' | 'cloud'
 let cloudUser = null;                // { uid, email, name }
-let books = [];                      // 共同帳本（雲端）
+let books = [];                      // 分帳（雲端）
 let bookItems = {};                  // bookId -> items[]
 let currentBookId = null;
 let bookTab = 'items';
@@ -115,7 +115,7 @@ function defaultAccount() {
 }
 const isTransfer = (t) => t.tag === '轉帳';
 // 收支統計不算轉帳（轉帳只是錢換地方放）
-// 共同帳本墊付的整筆從帳戶扣，但收支統計只算「我的份」
+// 分帳墊付的整筆從帳戶扣，但收支統計只算「我的份」
 const statAmt = (t) => (t.link && typeof t.link.share === 'number') ? t.link.share : t.amount;
 const sumType = (list, type) => list.filter(t => t.type === type && !isTransfer(t)).reduce((s, t) => s + statAmt(t), 0);
 // 單一帳戶餘額 = 期初 + 收入 − 支出（含轉帳）；信用卡負數 = 未繳
@@ -1808,7 +1808,7 @@ function exportJSON() {
   state.lastBackupAt = new Date().toISOString();
   saveData();
   refreshBackupStatus();
-  alert(`已產生備份檔（${count} 筆）\n\n共同帳本存在雲端，不在備份檔裡。`);
+  alert(`已產生備份檔（${count} 筆）\n\n分帳存在雲端，不在備份檔裡。`);
 }
 function importJSON() {
   const inp = document.createElement('input');
@@ -1868,7 +1868,7 @@ function refreshBackupStatus() {
 }
 function clearAll() {
   if (!confirm('真的要清除全部資料嗎？')) return;
-  if (!confirm(cloudUser ? '再確認一次：帳號裡所有個人紀錄、錢包、分類、預算都會刪除（共同帳本不受影響）' : '再確認一次：所有紀錄、錢包、分類、預算都會消失！')) return;
+  if (!confirm(cloudUser ? '再確認一次：帳號裡所有個人紀錄、錢包、分類、預算都會刪除（分帳不受影響）' : '再確認一次：所有紀錄、錢包、分類、預算都會消失！')) return;
   state = JSON.parse(JSON.stringify(DEFAULT_DATA));
   saveData();
   currentMonth = todayISO().slice(0, 7);
@@ -2076,7 +2076,7 @@ let authIsSignup = false;
 
 function showAuth() {
   const mig = localStorage.getItem('hb-pending-migrate');
-  $('#authJoinHint').textContent = mig ? '登入後會把舊版「收支小本本」的資料搬進來' : '登入後就會加入共同帳本';
+  $('#authJoinHint').textContent = mig ? '登入後會把舊版「收支小本本」的資料搬進來' : '登入後就會加入分帳';
   $('#authJoinHint').hidden = !mig && !localStorage.getItem('hb-pending-join') && !localStorage.getItem('hb-pending-loan');
   $('#authErr').textContent = '';
   $('#authScreen').classList.add('show');
@@ -2160,7 +2160,7 @@ function renderAccountCard() {
     el.innerHTML = `
       <div class="profile-row" id="rowSignIn">
         <div class="lead">☁️</div>
-        <div class="name">登入帳號<small>存到雲端，換手機也能接著用；還能用共同帳本</small></div>
+        <div class="name">登入帳號<small>存到雲端，換手機也能接著用；還能跟朋友分帳</small></div>
         <div class="trail">›</div>
       </div>`;
     $('#rowSignIn').onclick = showAuth;
@@ -2248,7 +2248,7 @@ function rerender() {
 }
 
 // ============================================
-// === 共同帳本
+// === 分帳
 // ============================================
 const BOOK_EMOJIS = ['🏠', '✈️', '🍽️', '💑', '👨‍👩‍👧', '👵', '🎉', '🛒', '🚗', '💼', '🐱', '🎮', '🏕️'];
 // 帳本用途 → 預設分類（之後可在帳本設定增刪）
@@ -2385,12 +2385,12 @@ function renderShared() {
   currentBookId = null;
 
   let html = `<div class="page-head">
-    <div class="page-title">共同帳本</div>
+    <div class="page-title">分帳</div>
     ${cloudUser ? `<button class="icon-btn" id="btnNewBook" aria-label="新增帳本"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>` : ''}
   </div>`;
   if (!cloudUser) {
     html += `<div class="card need-login">
-      <div class="empty" style="padding:10px 0 4px"><p>共同帳本要登入才能用</p><small>登入後可以邀請家人、室友、旅伴一起記</small></div>
+      <div class="empty" style="padding:10px 0 4px"><p>分帳要登入才能用</p><small>登入後可以邀請家人、室友、旅伴一起記</small></div>
       <button class="btn-primary" id="btnSharedLogin" style="width:100%;margin:14px 0 0">登入</button>
     </div>`;
     root.innerHTML = html;
@@ -2398,7 +2398,7 @@ function renderShared() {
     return;
   }
   if (books.length === 0) {
-    html += `<div class="card" style="margin:0 14px"><div class="empty"><p>還沒有共同帳本</p><small>按右上 ＋ 建一本，再把邀請連結傳給對方</small></div></div>`;
+    html += `<div class="card" style="margin:0 14px"><div class="empty"><p>還沒有分帳</p><small>按右上 ＋ 建一本，再把邀請連結傳給對方</small></div></div>`;
   } else {
     html += books.map(b => {
       const me = myMemberId(b);
@@ -2800,7 +2800,7 @@ function openBookForm(book, focusMe = false) {
   $('#bookTplWrap').hidden = !!book;
   $('#bookImportWrap').hidden = !!book || books.length === 0;
   $('#bookNewCat').value = '';
-  $('#bookFormTitle').textContent = book ? '帳本設定' : '新增共同帳本';
+  $('#bookFormTitle').textContent = book ? '帳本設定' : '新增分帳';
   $('#bookName').value = bookForm.name;
   $('#bookNewMember').value = '';
   $('#btnDeleteBook').hidden = !(book && book.ownerUid === cloudUser.uid);
