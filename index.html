@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=58" />
+<link rel="stylesheet" href="styles.css?v=59" />
 </head>
 <body>
 
@@ -314,7 +314,7 @@
 </div>
 
 <!-- ============== Dialog: 新增分類 ============== -->
-<div class="dialog-bg" id="dlgWallets">
+<div class="dialog-bg page" id="dlgWallets">
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:34px"></span>
@@ -327,7 +327,7 @@
     </div>
   </div>
 </div>
-<div class="dialog-bg" id="dlgCats">
+<div class="dialog-bg page" id="dlgCats">
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:34px"></span>
@@ -337,7 +337,7 @@
     <div class="dialog-body"><div id="tagEdit"></div></div>
   </div>
 </div>
-<div class="dialog-bg" id="dlgReimbList">
+<div class="dialog-bg page" id="dlgReimbList">
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:34px"></span>
@@ -347,7 +347,7 @@
     <div class="dialog-body"><div class="seg" id="reimbTabs" style="margin-bottom:12px"><button data-r="pending" class="active">待報銷</button><button data-r="done">已報銷</button></div><div id="reimbWrap"></div><button class="btn-primary" id="btnReimbAdd" style="margin-top:12px">＋ 新增待報銷</button></div>
   </div>
 </div>
-<div class="dialog-bg" id="dlgInstList">
+<div class="dialog-bg page" id="dlgInstList">
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:34px"></span>
@@ -357,7 +357,7 @@
     <div class="dialog-body"><div id="instWrap"></div></div>
   </div>
 </div>
-<div class="dialog-bg" id="dlgRecurList">
+<div class="dialog-bg page" id="dlgRecurList">
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:34px"></span>
@@ -367,7 +367,7 @@
     <div class="dialog-body"><div id="recurWrap"></div></div>
   </div>
 </div>
-<div class="dialog-bg" id="dlgHome">
+<div class="dialog-bg page" id="dlgHome">
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:34px"></span>
@@ -521,7 +521,7 @@
 </div>
 
 <!-- ============== Dialog: 借貸列表 ============== -->
-<div class="dialog-bg" id="dlgLoans">
+<div class="dialog-bg page" id="dlgLoans">
   <div class="dialog">
     <div class="dialog-head">
       <button class="dialog-close" data-close>
@@ -1056,8 +1056,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=58"></script>
-<script type="module" src="cloud.js?v=58"></script>
+<script src="app.js?v=59"></script>
+<script type="module" src="cloud.js?v=59"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

@@ -365,7 +365,7 @@ function renderLoansDialog() {
     if (activeLoanTab === 'active') {
       list.innerHTML = `<div class="empty">
         <p>沒有進行中的借貸</p>
-        <small>點右上 ＋ 新增借貸或貸款</small>
+        <small>按下方「借出」或「借入」新增</small>
       </div>`;
     } else {
       list.innerHTML = `<div class="empty">
@@ -2055,6 +2055,7 @@ function clearAll() {
 // === 事件
 // ============================================
 function bindEvents() {
+  $$('.dialog-bg.page .dialog-head [data-close]').forEach(b => { b.classList.add('page-back'); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6 L9 12 L15 18"/></svg>'; });
   // Bottom nav
   $$('.nav-item').forEach(el => {
     el.onclick = () => switchView(el.dataset.nav);
@@ -2230,7 +2231,7 @@ function bindEvents() {
     el.onclick = () => el.closest('.dialog-bg').classList.remove('show');
   });
   $$('.dialog-bg').forEach(bg => {
-    bg.onclick = (e) => { if (e.target === bg) bg.classList.remove('show'); };
+    bg.onclick = (e) => { if (e.target === bg && !bg.classList.contains('page')) bg.classList.remove('show'); };
   });
 }
 

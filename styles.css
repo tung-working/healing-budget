@@ -977,3 +977,13 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .hc-date { width: 48px; font-weight: 700; color: var(--ink-soft); }
 .hc-line .hc-nm { flex: 1; font-weight: 600; font-size: 14.5px; }
 .hc-line .hc-amt { font-size: 14.5px; }
+
+/* 整頁功能（報銷、分期、固定收支、錢包、分類、首頁設定、借貸） */
+.dialog-bg.page { background: var(--bg); align-items: stretch; }
+.dialog-bg.page .dialog { max-width: none; height: 100%; max-height: 100%; border-radius: 0; animation: pageIn .22s cubic-bezier(.2,.8,.2,1); padding-top: env(safe-area-inset-top); }
+@keyframes pageIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+.dialog-bg.page .dialog-head { padding: 12px 16px; }
+.dialog-bg.page .dialog-head .page-back { order: -1; }
+.dialog-bg.page .dialog-head .title { font-size: 17px; }
+@media (min-width: 600px) { .dialog-bg.page .dialog { max-width: 520px; margin: 0 auto; } }
+.dialog-bg.page .dialog-head > span:first-child { order: 2; }
