@@ -906,7 +906,7 @@ function renderAccountsView() {
     if (a.type === 'card') { val = hide ? '✱✱✱' : b < 0 ? `未繳 $${fmt(-b)}` : '已繳清'; cls = b < 0 ? 'neg' : 'muted'; }
     return `<div class="acct-row${acctViewSel === a.id ? ' on' : ''}" data-a="${a.id}">
       ${acctIconHtml(a, 36)}
-      <span class="acct-nm">${escapeHtml(a.name)}<small>${t.name}</small></span>
+      <span class="acct-nm">${escapeHtml(a.name)}<small>${a.type === 'card' ? cardSub(a, b, hide) : t.name}</small></span>
       <span class="acct-val ${cls}">${val}</span>
     </div>`;
   };
@@ -3282,6 +3282,9 @@ let acctForm = null;
 function openAcctForm(a, backSel) {
   acctForm = a ? { id: a.id, name: a.name, type: a.type === 'general' ? 'cash' : (a.type || 'cash'), opening: Number(a.opening) || 0, icon: a.icon || '', backSel }
                : { id: null, name: '', type: 'bank', opening: 0, icon: '', backSel };
+  $('#afLimit').value = a && a.limit ? a.limit : '';
+  $('#afBillDay').value = a && a.billDay ? a.billDay : '';
+  $('#afDueDay').value = a && a.dueDay ? a.dueDay : '';
   $('#afTitle').textContent = a ? '編輯帳戶' : '新增帳戶';
   $('#afName').value = acctForm.name;
   $('#afOpen').value = acctForm.opening ? Math.abs(acctForm.opening) : '';
@@ -3294,13 +3297,20 @@ function renderAcctForm() {
   const preview = { ...acctForm, icon: acctForm.icon || guessAcctIcon($('#afName').value) };
   $('#afIcon').innerHTML = acctIconHtml(preview, 64);
   $$('#afType button').forEach(b => b.classList.toggle('active', b.dataset.t === acctForm.type));
-  $('#afOpenLbl').textContent = acctForm.type === 'card' ? '目前未繳金額' : '目前餘額（初始金額）';
+  const isCard = acctForm.type === 'card';
+  $('#afOpenLbl').textContent = isCard ? '目前已經欠多少（沒有就留空）' : '目前餘額（初始金額）';
+  $('#afCardFields').hidden = !isCard;
 }
 function saveAcctForm() {
   const name = $('#afName').value.trim();
   if (!name) { toast('請輸入名稱'); return; }
   const v = Math.abs(parseFloat($('#afOpen').value) || 0);
   const data = { name, type: acctForm.type, opening: acctForm.type === 'card' ? -v : v, icon: acctForm.icon || guessAcctIcon(name) };
+  if (acctForm.type === 'card') {
+    data.limit = Math.round(parseFloat($('#afLimit').value) || 0);
+    data.billDay = Number($('#afBillDay').value) || 0;
+    data.dueDay = Number($('#afDueDay').value) || 0;
+  }
   ensureAccounts();
   if (acctForm.id) Object.assign(state.accounts.find(a => a.id === acctForm.id), data);
   else {
@@ -3356,3 +3366,17 @@ function openIconPicker() {
 }
 
 function fmtShort(v) { v = Math.round(v); return v >= 100000 ? Math.round(v / 1000) + 'k' : v >= 10000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmt(v); }
+
+// 信用卡副標：剩餘額度＋幾號繳／幾天後要繳
+function cardSub(a, bal, hide) {
+  const parts = [];
+  if (a.limit) parts.push('剩餘額度 ' + (hide ? '✱✱✱' : '$' + fmt(a.limit + Math.min(0, bal))));
+  if (a.dueDay) {
+    const now = new Date();
+    let due = new Date(now.getFullYear(), now.getMonth(), a.dueDay);
+    if (due < new Date(now.getFullYear(), now.getMonth(), now.getDate())) due = new Date(now.getFullYear(), now.getMonth() + 1, a.dueDay);
+    const dd = Math.round((due - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    parts.push(bal < 0 && dd <= 5 ? `<em class="due-soon">${dd === 0 ? '今天' : dd + ' 天後'}要繳</em>` : `每月 ${a.dueDay} 號繳`);
+  }
+  return parts.length ? parts.join('・') : '信用卡';
+}

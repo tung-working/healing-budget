@@ -780,3 +780,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .bg-total { background: linear-gradient(135deg, #FFFFFF 40%, #E8F0FB); }
 .goal-card:nth-child(3n+2) .goal-emoji { background: #FFF1D6; }
 .goal-card:nth-child(3n) .goal-emoji { background: #FBE3EC; }
+
+.af-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.af-two .form-row select { flex: 1; border: none; background: transparent; font-size: 15px; outline: none; color: var(--ink); }
+.due-soon { font-style: normal; color: var(--exp); font-weight: 700; }

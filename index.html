@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=23" />
+<link rel="stylesheet" href="styles.css?v=24" />
 </head>
 <body>
 
@@ -666,6 +666,14 @@
       <div class="form-row"><input id="afName" type="text" placeholder="例如：國泰世華、LINE Pay" maxlength="16" /></div>
       <div class="form-label" id="afOpenLbl">目前餘額（初始金額）</div>
       <div class="form-row"><div class="lead">$</div><input id="afOpen" type="number" inputmode="decimal" placeholder="0" /></div>
+      <div id="afCardFields" hidden>
+        <div class="form-label">額度</div>
+        <div class="form-row"><div class="lead">$</div><input id="afLimit" type="number" inputmode="decimal" placeholder="例如：100000（可不填）" /></div>
+        <div class="af-two">
+          <div><div class="form-label">帳單日</div><div class="form-row"><select id="afBillDay"><option value="">不設定</option><option value="1">每月 1 號</option><option value="2">每月 2 號</option><option value="3">每月 3 號</option><option value="4">每月 4 號</option><option value="5">每月 5 號</option><option value="6">每月 6 號</option><option value="7">每月 7 號</option><option value="8">每月 8 號</option><option value="9">每月 9 號</option><option value="10">每月 10 號</option><option value="11">每月 11 號</option><option value="12">每月 12 號</option><option value="13">每月 13 號</option><option value="14">每月 14 號</option><option value="15">每月 15 號</option><option value="16">每月 16 號</option><option value="17">每月 17 號</option><option value="18">每月 18 號</option><option value="19">每月 19 號</option><option value="20">每月 20 號</option><option value="21">每月 21 號</option><option value="22">每月 22 號</option><option value="23">每月 23 號</option><option value="24">每月 24 號</option><option value="25">每月 25 號</option><option value="26">每月 26 號</option><option value="27">每月 27 號</option><option value="28">每月 28 號</option><option value="29">每月 29 號</option><option value="30">每月 30 號</option><option value="31">每月 31 號</option></select></div></div>
+          <div><div class="form-label">繳款日</div><div class="form-row"><select id="afDueDay"><option value="">不設定</option><option value="1">每月 1 號</option><option value="2">每月 2 號</option><option value="3">每月 3 號</option><option value="4">每月 4 號</option><option value="5">每月 5 號</option><option value="6">每月 6 號</option><option value="7">每月 7 號</option><option value="8">每月 8 號</option><option value="9">每月 9 號</option><option value="10">每月 10 號</option><option value="11">每月 11 號</option><option value="12">每月 12 號</option><option value="13">每月 13 號</option><option value="14">每月 14 號</option><option value="15">每月 15 號</option><option value="16">每月 16 號</option><option value="17">每月 17 號</option><option value="18">每月 18 號</option><option value="19">每月 19 號</option><option value="20">每月 20 號</option><option value="21">每月 21 號</option><option value="22">每月 22 號</option><option value="23">每月 23 號</option><option value="24">每月 24 號</option><option value="25">每月 25 號</option><option value="26">每月 26 號</option><option value="27">每月 27 號</option><option value="28">每月 28 號</option><option value="29">每月 29 號</option><option value="30">每月 30 號</option><option value="31">每月 31 號</option></select></div></div>
+        </div>
+      </div>
       <button class="btn-primary" id="btnAfSave">儲存</button>
     </div>
   </div>
@@ -861,8 +869,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=23"></script>
-<script type="module" src="cloud.js?v=23"></script>
+<script src="app.js?v=24"></script>
+<script type="module" src="cloud.js?v=24"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
