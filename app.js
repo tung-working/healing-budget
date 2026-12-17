@@ -1803,15 +1803,24 @@ function clearBudget() {
 let trKind = 'account';
 function fillTransferOptions() {
   const list = trKind === 'account' ? ensureAccounts() : state.wallets;
-  const opt = (x) => `<option value="${x.id}">${trKind === 'account' ? wType(x).ico + ' ' : ''}${escapeHtml(x.name)}</option>`;
+  const opt = (x) => `<option value="${x.id}">${escapeHtml(x.name)}${trKind === 'account' ? '（' + wType(x).name + '）' : ''}</option>`;
   $('#trFrom').innerHTML = list.map(opt).join('');
   $('#trTo').innerHTML = list.map(opt).join('');
   if (list[1]) $('#trTo').value = list[1].id;
   $$('#trKind button').forEach(b => b.classList.toggle('active', b.dataset.k === trKind));
 }
 function openTransferDialog(opt = {}) {
-  if (opt.to) trKind = 'account';
+  trKind = 'account';
   fillTransferOptions();
+  // 有欠款的信用卡：一鍵帶入
+  const owe = state.accounts.filter(a => a.type === 'card' && accountBalance(a) < 0);
+  $('#trCards').innerHTML = owe.length ? `<div class="form-label">要繳卡費？點一下自動帶入</div><div class="wallet-chips tr-cards">${owe.map(a => `<button class="wallet-chip with-ico" data-tc="${a.id}">${acctIconHtml(a, 18)} 繳 ${escapeHtml(a.name)} $${fmt(round2(-accountBalance(a)))}</button>`).join('')}</div>` : '';
+  $$('#trCards [data-tc]').forEach(b => { b.onclick = () => {
+    const a = state.accounts.find(x => x.id === b.dataset.tc);
+    $('#trTo').value = a.id; $('#trAmount').value = round2(-accountBalance(a));
+    const f = state.accounts.find(x => x.type === 'bank') || state.accounts.find(x => x.type !== 'card'); if (f) $('#trFrom').value = f.id;
+    $$('#trCards [data-tc]').forEach(x => x.classList.toggle('active', x === b));
+  }; });
   if (opt.to) {
     $('#trTo').value = opt.to;
     const from = state.accounts.find(a => a.type === 'bank') || state.accounts.find(a => a.type !== 'card' && a.id !== opt.to);

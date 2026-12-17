@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=36" />
+<link rel="stylesheet" href="styles.css?v=37" />
 </head>
 <body>
 
@@ -602,25 +602,20 @@
   <div class="dialog">
     <div class="dialog-head">
       <span style="width:32px"></span>
-      <div class="title">轉帳</div>
+      <div class="title">轉帳／繳卡費</div>
       <button class="dialog-close" data-close>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
     <div class="dialog-body">
-      <div class="seg" id="trKind" style="margin:0 16px 12px">
-        <button data-k="account" class="active">付款方式之間</button>
-        <button data-k="wallet">錢包之間</button>
-      </div>
-      <p class="dialog-hint">繳卡費、儲值、提款選「付款方式之間」；調整用途分配選「錢包之間」</p>
-      <div class="form-row">
-        <div class="lead">📤</div>
-        <select id="trFrom"></select>
-      </div>
-      <div class="form-row">
-        <div class="lead">📥</div>
-        <select id="trTo"></select>
-      </div>
+      <div class="seg" id="trKind" style="display:none"><button data-k="account" class="active"></button><button data-k="wallet"></button></div>
+      <div id="trCards"></div>
+      <div class="form-label">錢從哪裡出去</div>
+      <div class="form-row"><select id="trFrom"></select></div>
+      <div class="tr-arrow">↓</div>
+      <div class="form-label">轉到哪裡（繳卡費就選那張卡）</div>
+      <div class="form-row"><select id="trTo"></select></div>
+      <div class="form-label">金額</div>
       <div class="form-row">
         <div class="lead">💰</div>
         <input id="trAmount" type="number" inputmode="decimal" placeholder="金額" min="1" />
@@ -885,8 +880,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=36"></script>
-<script type="module" src="cloud.js?v=36"></script>
+<script src="app.js?v=37"></script>
+<script type="module" src="cloud.js?v=37"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
