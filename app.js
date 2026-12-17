@@ -305,12 +305,12 @@ function renderHomeLoans() {
   $('#loanCaret').classList.toggle('open', open);
   $('#loanHead').classList.toggle('closed', !open);
   const pend = active.some(l => (l.repayments || []).some(r => r.status === 'pending'));
-  $('#loanHeadSum').innerHTML = open ? '' : `<small>別人欠</small><b class="inc">$${fmt(lent)}</b>　<small>我欠</small><b class="exp">$${fmt(borrowed)}</b>${pend ? ' <em class="wait">待確認</em>' : ''}`;
+  $('#loanHeadSum').innerHTML = open ? '' : `<small>借</small><b class="inc">$${fmt(lent)}</b>　<small>貸</small><b class="exp">$${fmt(borrowed)}</b>${pend ? ' <em class="wait">待確認</em>' : ''}`;
   $('#loanHead').onclick = (e) => { if (e.target.closest('#btnHomeLoansAll')) return; localStorage.setItem('hb-loans-open', open ? '0' : '1'); renderHomeLoans(); };
   el.innerHTML = `
     <div class="loan-mini-sum">
-      <div><small>別人欠我</small><b class="inc">$${fmt(lent)}</b></div>
-      <div><small>我欠別人</small><b class="exp">$${fmt(borrowed)}</b></div>
+      <div><small>借</small><b class="inc">$${fmt(lent)}</b></div>
+      <div><small>貸</small><b class="exp">$${fmt(borrowed)}</b></div>
     </div>
     ${list.length === 0 ? `<div class="loan-mini-empty">沒有進行中的借貸</div>` : list.map(l => `
       <div class="loan-mini" data-loan="${l.id}">
