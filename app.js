@@ -722,7 +722,7 @@ function renderHome() {
   if (recent.length === 0) {
     list.innerHTML = `<div class="empty">
       <p>還沒有記錄</p>
-      <small>按下方 ＋ 記下第一筆</small>
+      <small>按上面「支出」或「收入」記第一筆</small>
     </div>`;
   } else {
     list.innerHTML = recent.map(t => txItemHtml(t)).join('');
@@ -1205,7 +1205,7 @@ function openEntryDialog(tx = null, type = 'expense') {
   $('#inNote').value = tx ? (tx.note || '') : '';
   $('#noteCount').textContent = ($('#inNote').value.length) + '/50';
   $('#inDate').value = entryDate;
-  $('#calcPad').style.display = 'none';
+  renderEntryDate();
 
   $$('#typeToggle button').forEach(b => {
     b.classList.toggle('active', b.dataset.type === entryType);
@@ -1225,7 +1225,7 @@ function renderTagGrid() {
     const cell = document.createElement('button');
     cell.className = 'cat-cell' + (selectedTag === tag ? ' selected ' + entryType : '');
     cell.innerHTML = `<span class="ico">${iconHtml(tag)}</span><span class="lbl">${escapeHtml(tag)}</span>`;
-    cell.onclick = () => { selectedTag = tag; renderTagGrid(); };
+    cell.onclick = () => { selectedTag = tag; renderTagGrid(); renderCalcDisplay(); };
     grid.appendChild(cell);
   });
   const add = document.createElement('button');
@@ -1263,8 +1263,18 @@ function renderEntryWalletChips() {
   });
 }
 
+function renderEntryDate() {
+  const d = entryDate || todayISO();
+  $('#inDate').value = d;
+  const dt = new Date(d + 'T00:00:00');
+  const wd = '日一二三四五六'[dt.getDay()];
+  const diff = Math.round((new Date(todayISO() + 'T00:00:00') - dt) / 86400000);
+  const pre = diff === 0 ? '今天 ' : diff === 1 ? '昨天 ' : diff === -1 ? '明天 ' : '';
+  $('#entryDateLbl').textContent = `${pre}${d.replace(/-/g, '/')}（${wd}）`;
+}
 function renderCalcDisplay() {
   const v = evalCalc(calcExpr);
+  const ico = $('#entryTagIco'); if (ico) ico.innerHTML = iconHtml(selectedTag || '其他');
   const el = $('#calcDisplay');
   el.classList.remove('income', 'expense');
   el.classList.add(entryType);
@@ -1308,7 +1318,7 @@ function saveEntry() {
     amount,
     tag: selectedTag || '其他',
     note: $('#inNote').value.trim(),
-    date: $('#inDate').value || todayISO(),
+    date: entryDate || $('#inDate').value || todayISO(),
   };
   if (editingId) {
     const i = state.transactions.findIndex(t => t.id === editingId);
@@ -1711,15 +1721,18 @@ function bindEvents() {
       renderEntryWalletChips();
     };
   });
-  $('#btnToggleCalc').onclick = () => {
-    calcVisible = !calcVisible;
-    $('#calcPad').style.display = calcVisible ? 'grid' : 'none';
+  const shiftDate = (n) => {
+    const d = new Date((entryDate || todayISO()) + 'T00:00:00'); d.setDate(d.getDate() + n);
+    entryDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    renderEntryDate();
   };
+  $('#btnDatePrev').onclick = () => shiftDate(-1);
+  $('#btnDateNext').onclick = () => shiftDate(1);
   $$('.calc-key').forEach(b => { b.onclick = () => calcKey(b.dataset.k); });
   $('#inNote').oninput = (e) => {
     $('#noteCount').textContent = e.target.value.length + '/50';
   };
-  $('#inDate').onchange = (e) => { entryDate = e.target.value || todayISO(); };
+  $('#inDate').onchange = (e) => { entryDate = e.target.value || todayISO(); renderEntryDate(); };
 
   // 新增分類彈窗
   $('#btnNewTagSave').onclick = saveNewTag;
@@ -2233,7 +2246,7 @@ function renderBookDetail(root, book) {
   if (bookTab === 'items') {
     const exps = items.filter(it => it.kind !== 'settle');
     if (exps.length === 0) {
-      html += `<div class="card" style="margin:0 14px"><div class="empty"><p>還沒有共同支出</p><small>按下方 ＋ 記第一筆</small></div></div>`;
+      html += `<div class="card" style="margin:0 14px"><div class="empty"><p>還沒有共同支出</p><small>按下方「記一筆支出」</small></div></div>`;
     } else {
       let lastDate = '';
       html += `<div style="margin:0 14px">`;

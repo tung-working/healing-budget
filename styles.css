@@ -634,3 +634,34 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .switch:checked { background: var(--blue); }
 .switch:checked::after { left: 21px; }
 .card[hidden] { display: none !important; }
+
+/* 記帳畫面：上面捲動、下面固定數字鍵 */
+.dialog.entry-sheet { height: 96vh; height: 96dvh; max-height: none; display: flex; flex-direction: column; }
+.entry-sheet .dialog-head { position: relative; }
+.entry-io { flex: 1; max-width: 220px; margin: 0 auto !important; }
+.entry-head-pad { width: 34px; flex-shrink: 0; }
+#btnDelete:not([hidden]) ~ .entry-head-pad { display: none; }
+.entry-sheet .dialog-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px; }
+.entry-sheet .cat-section { margin-top: 4px; }
+.entry-bottom { flex-shrink: 0; background: var(--card); border-top: 1px solid var(--line); padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px rgba(47,58,72,.06); }
+.entry-amt-row { display: flex; align-items: center; gap: 10px; padding: 2px 2px 8px; }
+.entry-amt { display: flex; align-items: center; gap: 8px; flex: 1.1; min-width: 0; }
+.entry-tag-ico { width: 34px; height: 34px; border-radius: 10px; background: var(--hover); display: grid; place-items: center; flex-shrink: 0; overflow: hidden; }
+.entry-tag-ico img, .entry-tag-ico svg { width: 22px; height: 22px; }
+.entry-amt .val { font-family: var(--font-round); font-size: 26px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entry-amt .val.expense { color: var(--exp); } .entry-amt .val.income { color: var(--inc); }
+.entry-amt-row #inNote { flex: 1; min-width: 0; border: none; outline: none; background: var(--hover); border-radius: 10px; padding: 9px 10px; font-size: 14px; }
+.entry-date { display: flex; align-items: center; gap: 6px; background: var(--blue-soft); border-radius: 12px; padding: 4px; margin-bottom: 8px; }
+.entry-date > button { width: 38px; height: 32px; border-radius: 9px; color: var(--blue-deep); font-size: 13px; }
+.entry-date > button:active { background: #fff; }
+.entry-date-mid { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; color: var(--blue-deep); font-size: 14.5px; cursor: pointer; }
+.entry-date-mid svg { width: 17px; height: 17px; }
+.entry-date-mid input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.entry-bottom .calc-pad { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(4, 50px); gap: 7px; margin: 0; }
+.entry-bottom .calc-key { padding: 0; font-size: 21px; box-shadow: none; background: var(--hover); border-radius: 12px; }
+.entry-bottom .calc-key.op { background: var(--blue-soft); color: var(--blue-deep); font-size: 18px; }
+.calc-ok { grid-column: 4 / span 2; grid-row: 3 / span 2; border-radius: 14px; background: var(--blue); color: #fff; font-family: var(--font-round); font-size: 22px; font-weight: 700; box-shadow: 0 6px 14px rgba(91,141,198,.35); }
+.calc-ok:active { filter: brightness(.95); }
+@media (max-height: 700px) { .entry-bottom .calc-pad { grid-template-rows: repeat(4, 44px); } }
+.dialog.entry-sheet { overflow: hidden; padding-bottom: 0; }
+.entry-sheet > .dialog-body { flex-shrink: 1; }

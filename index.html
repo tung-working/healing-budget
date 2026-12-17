@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=20" />
+<link rel="stylesheet" href="styles.css?v=21" />
 </head>
 <body>
 
@@ -247,62 +247,59 @@
 
 <!-- ============== Dialog: 新增 / 編輯 ============== -->
 <div class="dialog-bg" id="dlgEntry">
-  <div class="dialog">
+  <div class="dialog entry-sheet">
     <div class="dialog-head">
       <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="title" id="entryTitle">新增記錄</div>
-      <button class="dialog-close" id="btnDelete" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
-    </div>
-    <div class="dialog-body">
-      <div class="io-toggle" id="typeToggle">
+      <div class="io-toggle entry-io" id="typeToggle">
         <button data-type="expense" class="expense active">支出</button>
         <button data-type="income" class="income">收入</button>
       </div>
-      <div class="amount-card">
-        <div>
-          <div class="lbl">金額</div>
-          <div class="val expense" id="calcDisplay">$0</div>
-        </div>
-        <div class="calc-icon" id="btnToggleCalc">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><circle cx="8" cy="12" r="0.5" fill="currentColor"/><circle cx="12" cy="12" r="0.5" fill="currentColor"/><circle cx="16" cy="12" r="0.5" fill="currentColor"/><circle cx="8" cy="16" r="0.5" fill="currentColor"/><circle cx="12" cy="16" r="0.5" fill="currentColor"/><circle cx="16" cy="16" r="0.5" fill="currentColor"/></svg>
-        </div>
-      </div>
+      <button class="dialog-close" id="btnDelete" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+      <span class="entry-head-pad" id="entryHeadPad"></span>
+    </div>
+    <div class="dialog-body">
+      <div class="title" id="entryTitle" hidden>新增記錄</div>
       <div class="cat-section">
-        <div class="section-label">分類</div>
         <div class="cat-grid" id="tagGrid"></div>
       </div>
-      <div class="form-label" style="margin-top:4px">錢包</div>
+      <div class="form-label">錢包</div>
       <div class="wallet-chips" id="entryWalletChips"></div>
       <div class="form-label" id="entryAcctLabel">付款方式</div>
       <div class="wallet-chips" id="entryAcctChips"></div>
-      <div class="form-row" id="entryDateRow">
-        <div class="lead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
-        <input id="inDate" type="date" />
+    </div>
+    <div class="entry-bottom">
+      <div class="entry-amt-row">
+        <div class="entry-amt">
+          <span class="entry-tag-ico" id="entryTagIco"></span>
+          <span class="val expense" id="calcDisplay">$0</span>
+        </div>
+        <input id="inNote" type="text" placeholder="輸入備註" maxlength="50" />
+        <span id="noteCount" hidden>0/50</span>
       </div>
-      <div class="form-row" id="entryNoteRow">
-        <div class="lead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4v16h16v-7"/><path d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
-        <input id="inNote" type="text" placeholder="可輸入備註..." maxlength="50" />
-        <span class="trail" id="noteCount">0/50</span>
+      <div class="entry-date">
+        <button type="button" id="btnDatePrev" aria-label="前一天">◀</button>
+        <label class="entry-date-mid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span id="entryDateLbl"></span><input id="inDate" type="date" /></label>
+        <button type="button" id="btnDateNext" aria-label="後一天">▶</button>
       </div>
-      <div class="calc-pad" id="calcPad" style="display:none">
+      <div class="calc-pad" id="calcPad">
         <button class="calc-key" data-k="7">7</button>
         <button class="calc-key" data-k="8">8</button>
         <button class="calc-key" data-k="9">9</button>
-        <button class="calc-key fn-clear" data-k="AC">AC</button>
+        <button class="calc-key op" data-k="AC">AC</button>
+        <button class="calc-key op" data-k="DEL">⌫</button>
         <button class="calc-key" data-k="4">4</button>
         <button class="calc-key" data-k="5">5</button>
         <button class="calc-key" data-k="6">6</button>
         <button class="calc-key op" data-k="+">+</button>
+        <button class="calc-key op" data-k="-">−</button>
         <button class="calc-key" data-k="1">1</button>
         <button class="calc-key" data-k="2">2</button>
         <button class="calc-key" data-k="3">3</button>
-        <button class="calc-key op" data-k="-">−</button>
-        <button class="calc-key" data-k=".">.</button>
-        <button class="calc-key" data-k="0">0</button>
+        <button class="calc-ok" id="btnSave">OK</button>
         <button class="calc-key" data-k="00">00</button>
-        <button class="calc-key fn-clear" data-k="DEL">⌫</button>
+        <button class="calc-key" data-k="0">0</button>
+        <button class="calc-key" data-k=".">.</button>
       </div>
-      <button class="btn-primary" id="btnSave">儲存記錄</button>
     </div>
   </div>
 </div>
@@ -755,8 +752,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20"></script>
-<script type="module" src="cloud.js?v=20"></script>
+<script src="app.js?v=21"></script>
+<script type="module" src="cloud.js?v=21"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
