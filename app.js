@@ -949,6 +949,7 @@ function renderReports() {
   renderDonut(monthTx.filter(t => t.type === 'expense' && !isTransfer(t)));
   renderBalanceSheet();
   renderCatStats(monthTx);
+  renderCardStats();
 
   // === Bar chart: 過去 6 個月支出趨勢 ===
   renderBarChart();
@@ -3482,5 +3483,39 @@ function renderCatStats(monthTx) {
     }).join('') : `<div class="bs-empty">這個月還沒有${catStatType === 'expense' ? '支出' : '收入'}</div>`}`;
   el.querySelectorAll('.cs-seg button').forEach(b => { b.onclick = () => { catStatType = b.dataset.t; catStatOpen = null; renderCatStats(monthTx); }; });
   el.querySelectorAll('[data-cs]').forEach(r => { r.onclick = () => { catStatOpen = catStatOpen === r.dataset.cs ? null : r.dataset.cs; renderCatStats(monthTx); }; });
+  el.querySelectorAll('.cs-items .tx-item').forEach(it => { it.onclick = () => { const tx = state.transactions.find(t => t.id === it.dataset.id); if (tx) openEntryDialog(tx); }; });
+}
+
+// === 每張信用卡：這個月刷多少、還沒繳多少、額度用了多少（點開看這個月刷了什麼）===
+let cardStatOpen = null;
+function renderCardStats() {
+  const el = $('#cardStatCard'); if (!el) return;
+  const cards = (state.accounts || []).filter(a => a.type === 'card');
+  if (!cards.length) { el.hidden = true; return; }
+  el.hidden = false;
+  const hide = state.hideBalance;
+  const money = (v) => hide ? '✱✱✱' : '$' + fmt(Math.abs(v));
+  const [y, m] = currentMonth.split('-').map(Number);
+  let totalSpent = 0;
+  const rows = cards.map(a => {
+    const list = state.transactions.filter(t => t.account === a.id && t.type === 'expense' && !isTransfer(t) && monthOf(t.date) === currentMonth);
+    const spent = list.reduce((s2, t) => s2 + t.amount, 0);
+    totalSpent += spent;
+    const unpaid = Math.max(0, -accountBalance(a));
+    const pct = a.limit ? Math.min(100, Math.round(unpaid / a.limit * 100)) : 0;
+    const open = cardStatOpen === a.id;
+    return `<div class="cd-row" data-cd="${a.id}">
+      ${acctIconHtml(a, 34)}
+      <div class="cs-mid">
+        <div class="cs-line"><b>${escapeHtml(a.name)}</b><small>${list.length} 筆</small><span class="exp">${money(spent)}</span></div>
+        ${a.limit ? `<div class="bar"><i style="width:${Math.max(2, pct)}%"></i></div>` : ''}
+        <div class="cd-sub"><span>還沒繳 ${money(unpaid)}</span>${a.limit ? `<span>額度用了 ${pct}%</span>` : ''}${a.dueDay ? `<span>每月 ${a.dueDay} 號繳</span>` : ''}</div>
+      </div>
+    </div>${open ? (list.length ? `<div class="tx-card cs-items">${list.sort((p, q) => q.date.localeCompare(p.date)).map(t => txItemHtml(t)).join('')}</div>` : `<div class="bs-empty">${m} 月還沒刷這張</div>`) : ''}`;
+  }).join('');
+  el.innerHTML = `
+    <div class="card-head"><div class="card-title">信用卡</div><small class="muted">${m} 月合計刷 <b class="exp">${money(totalSpent)}</b></small></div>
+    ${rows}`;
+  el.querySelectorAll('[data-cd]').forEach(r => { r.onclick = () => { cardStatOpen = cardStatOpen === r.dataset.cd ? null : r.dataset.cd; renderCardStats(); }; });
   el.querySelectorAll('.cs-items .tx-item').forEach(it => { it.onclick = () => { const tx = state.transactions.find(t => t.id === it.dataset.id); if (tx) openEntryDialog(tx); }; });
 }

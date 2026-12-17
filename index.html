@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=30" />
+<link rel="stylesheet" href="styles.css?v=31" />
 </head>
 <body>
 
@@ -126,6 +126,7 @@
     <div id="calRepPane" hidden>
     <div class="card bs-card" id="bsCard"></div>
     <div class="card bs-card" id="catStatCard"></div>
+    <div class="card bs-card" id="cardStatCard"></div>
     <div class="report-range" id="reportRange">—</div>
     <div class="report-stats-3">
       <div class="report-stat income"><div class="lbl">總收入</div><div class="val">$<span id="rIncome">0</span></div></div>
@@ -867,8 +868,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=30"></script>
-<script type="module" src="cloud.js?v=30"></script>
+<script src="app.js?v=31"></script>
+<script type="module" src="cloud.js?v=31"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
