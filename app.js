@@ -646,7 +646,7 @@ function txAll() {
 // === 首頁 render
 // ============================================
 const HOME_PARTS = [
-  { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'loans', name: '借貸' },
+  { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
 { k: 'recent', name: '最近交易' },
 ];
 function applyHomeParts() {
@@ -671,9 +671,33 @@ function renderHomeToggles() {
     };
   });
 }
+function renderHomeBooks() {
+  const card = $('#homeBooksCard'); if (!card) return;
+  const list = (typeof books !== 'undefined' && cloudUser) ? books : [];
+  if (!list.length || (state.homeHidden || []).includes('books')) { card.hidden = true; return; }
+  card.hidden = false;
+  $('#homeBooks').innerHTML = list.map(b => {
+    let side;
+    if (b.shared) {
+      const m = sharedMonth(b);
+      side = m.budget ? `<b class="${m.left < 0 ? 'exp' : ''}">$${fmt2(m.left)}</b><small>本月預算還剩</small>` : `<b>$${fmt2(m.spent)}</b><small>本月支出</small>`;
+    } else {
+      const me = myMemberId(b), v = me ? (bookBalances(b)[me] || 0) : 0;
+      side = Math.abs(v) < 0.005 ? `<b class="muted">已結清</b><small>&nbsp;</small>` : `<b class="${v > 0 ? 'inc' : 'exp'}">$${fmt2(Math.abs(v))}</b><small>${v > 0 ? '應收' : '應付'}</small>`;
+    }
+    return `<div class="hb-row" data-hb="${b.id}">
+      <span class="hb-ico">${iconHtml(null, b.emoji || '🏠')}</span>
+      <span class="hb-nm">${escapeHtml(b.name)}<small>${b.shared ? '共享帳本' : '分帳'}${b.purpose ? '・' + escapeHtml(b.purpose) : ''}</small></span>
+      <span class="hb-side">${side}</span>
+    </div>`;
+  }).join('');
+  $$('#homeBooks [data-hb]').forEach(r => { r.onclick = () => { currentBookId = r.dataset.hb; bookTab = 'items'; switchView('shared'); }; });
+  $('#btnHomeBooksAll').onclick = () => { currentBookId = null; switchView('shared'); };
+}
 function renderHome() {
   applyHomeParts();
   renderHomeLoans();
+  renderHomeBooks();
   // 錢包 chips
   renderHomeWalletChips();
 
@@ -2516,7 +2540,7 @@ function renderShared() {
         <div class="book-ico">${iconHtml(null, b.emoji || '🏠')}</div>
         <div class="book-body">
           <div class="book-name">${escapeHtml(b.name)}${b.shared ? '<em class="book-kind">共享</em>' : ''}</div>
-          <div class="book-meta">${b.members.map(m => escapeHtml(m.name)).join('、')}</div>
+          <div class="book-meta">${b.purpose ? escapeHtml(b.purpose) : b.members.map(m => escapeHtml(m.name)).join('、')}</div>
         </div>
         <div class="book-side">${side}</div>
       </div>`;
@@ -2527,7 +2551,7 @@ function renderShared() {
     <button class="mini-btn" id="btnJoin">加入</button>
   </div>`;
   root.innerHTML = html;
-  $('#btnNewBook').onclick = () => { openBookForm(null); if (bookKind === 'shared') { bookForm.shared = true; bookForm.fund = false; renderBookForm(); } };
+  $('#btnNewBook').onclick = () => { openBookForm(null); if (bookKind === 'shared') { bookForm.shared = true; renderBookForm(); } };
   $$('#bookKindSwitch [data-k]').forEach(b => { b.onclick = () => { bookKind = b.dataset.k; renderShared(); }; });
   root.querySelectorAll('.book-card').forEach(el => {
     el.onclick = () => { currentBookId = el.dataset.book; bookTab = 'items'; window.scrollTo(0, 0); renderShared(); };
@@ -2565,7 +2589,7 @@ function renderBookDetail(root, book) {
 
   let html = `<div class="page-head">
     <button class="icon-btn" id="btnBookBack" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6 L9 12 L15 18"/></svg></button>
-    <div class="page-title">${escapeHtml(book.name)}</div>
+    <div class="page-title">${escapeHtml(book.name)}${book.purpose ? `<small class="book-purpose">${escapeHtml(book.purpose)}</small>` : ''}</div>
     <button class="icon-btn" id="btnShareBook" aria-label="邀請"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M19 8v6M16 11h6"/></svg></button>
     <button class="icon-btn" id="btnEditBook" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4v16h16v-7"/><path d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
   </div>
@@ -2941,13 +2965,13 @@ async function deleteDeposit() {
 function openBookForm(book, focusMe = false) {
   if (!cloudUser) { showAuth(); return; }
   if (book) {
-    bookForm = { id: book.id, name: book.name, emoji: book.emoji || '🏠', members: book.members.map(m => ({ ...m })), me: myMemberId(book) || null, ownerUid: book.ownerUid, cats: bookCats(book).slice(), fund: !!book.fund, shared: !!book.shared, budget: book.budget || 0 };
+    bookForm = { id: book.id, name: book.name, emoji: book.emoji || '🏠', members: book.members.map(m => ({ ...m })), me: myMemberId(book) || null, ownerUid: book.ownerUid, cats: bookCats(book).slice(), fund: !!book.fund, shared: !!book.shared, budget: book.budget || 0, purpose: book.purpose || '', legacyFund: !!book.fund && !book.shared };
   } else {
     const myName = (cloudUser.name || cloudUser.email.split('@')[0] || '我').slice(0, 8);
     const mid = 'm' + uid();
-    bookForm = { id: null, name: '', emoji: '✈️', members: [{ id: mid, name: myName }], me: mid, tpl: 'trip', cats: BOOK_TEMPLATES[0].cats.slice(), importFrom: null, fund: false, shared: false, budget: 0 };
+    bookForm = { id: null, name: '', emoji: '🏠', members: [{ id: mid, name: myName }], me: mid, tpl: null, cats: DEFAULT_BOOK_CATS.slice(), importFrom: null, fund: false, shared: false, budget: 0, purpose: '' };
   }
-  $('#bookTplWrap').hidden = !!book;
+  $('#bookPurpose').value = bookForm.purpose || '';
   $('#bookImportWrap').hidden = !!book || books.length === 0;
   $('#bookNewCat').value = '';
   $('#bookFormTitle').textContent = book ? '帳本設定' : '新增帳本';
@@ -2999,15 +3023,16 @@ function renderBookForm() {
     iw.appendChild(b);
   });
   const fw = $('#bookFund');
-  const kind = bookForm.shared ? 'shared' : bookForm.fund ? 'fund' : 'split';
+  const kind = bookForm.shared ? 'shared' : 'split';
   fw.innerHTML = `<button type="button" class="fund-opt${kind === 'split' ? ' active' : ''}"><b>💸 分帳</b><small>每筆設定分攤對象，結算應收／應付</small></button>
-    <button type="button" class="fund-opt${kind === 'fund' ? ' active' : ''}"><b>🏦 公基金</b><small>成員先繳款，支出由公基金扣</small></button>
-    <button type="button" class="fund-opt${kind === 'shared' ? ' active' : ''}"><b>🏠 共享帳本</b><small>成員共同記帳，付款人自行負擔，不結算；可設每月共享預算</small></button>`;
-  const setKind = (k) => { bookForm.fund = k === 'fund'; bookForm.shared = k === 'shared'; renderBookForm(); };
+    <button type="button" class="fund-opt${kind === 'shared' ? ' active' : ''}"><b>🏠 共享帳本</b><small>成員共同記帳，付款人自行負擔；可設公基金、每月共享預算</small></button>`;
+  const setKind = (k) => { bookForm.shared = k === 'shared'; if (k === 'split') bookForm.fund = !!bookForm.legacyFund; renderBookForm(); };
   fw.children[0].onclick = () => setKind('split');
-  fw.children[1].onclick = () => setKind('fund');
-  fw.children[2].onclick = () => setKind('shared');
+  fw.children[1].onclick = () => setKind('shared');
   $('#bookBudgetWrap').hidden = !bookForm.shared;
+  $('#bookFundRow').hidden = !bookForm.shared;
+  $('#bookFundOn').checked = !!bookForm.fund;
+  $('#bookFundOn').onchange = () => { bookForm.fund = $('#bookFundOn').checked; };
   // 分類
   const cw = $('#bookCats');
   cw.innerHTML = '';
@@ -3068,7 +3093,7 @@ async function saveBook() {
   if (bookForm.id && !bookForm.fund && (bookItems[bookForm.id] || []).some(it => it.kind === 'deposit' || it.payer === FUND)) {
     toast('這本已經有公基金紀錄，不能關掉公基金'); return;
   }
-  const data = { name, emoji: bookForm.emoji, members: bookForm.members, myMemberId: bookForm.me, cats: bookForm.cats, fund: !!bookForm.fund, shared: !!bookForm.shared, budget: bookForm.shared ? (parseFloat($('#bookBudget').value) || 0) : 0 };
+  const data = { name, emoji: bookForm.emoji, members: bookForm.members, myMemberId: bookForm.me, cats: bookForm.cats, fund: !!bookForm.fund, shared: !!bookForm.shared, budget: bookForm.shared ? (parseFloat($('#bookBudget').value) || 0) : 0, purpose: $('#bookPurpose').value.trim() };
   const src = !bookForm.id && bookForm.importFrom ? books.find(b => b.id === bookForm.importFrom) : null;
   if (src) { data.importUids = src.memberUids || []; data.importMe = src.me || {}; }
   $('#btnSaveBook').disabled = true;
@@ -3220,7 +3245,7 @@ async function saveShared() {
   if (amount <= 0) { toast('請輸入金額'); return; }
   let shares = {};
   if (book.shared) {
-    shares = { [shForm.payer]: amount };
+    shares = shForm.payer === FUND ? {} : { [shForm.payer]: amount };
   } else if (shForm.mode === 'equal') {
     const ids = book.members.map(m => m.id).filter(id => shForm.parts.has(id));
     if (!ids.length) { toast('至少要分給一個人'); return; }

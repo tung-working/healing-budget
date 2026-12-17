@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=49" />
+<link rel="stylesheet" href="styles.css?v=50" />
 </head>
 <body>
 
@@ -81,6 +81,14 @@
           <span class="card-link" id="btnHomeLoansAll">全部 ›</span>
         </div>
         <div id="homeLoans"></div>
+      </div>
+
+      <div class="card" data-home="books" id="homeBooksCard" hidden>
+        <div class="card-head">
+          <div class="card-title">分帳／共享帳本</div>
+          <span class="card-link" id="btnHomeBooksAll">全部 ›</span>
+        </div>
+        <div id="homeBooks"></div>
       </div>
 
 
@@ -779,12 +787,13 @@
     <div class="dialog-body">
       <div class="form-row">
         <button class="lead" id="bookEmojiBtn" type="button" style="width:30px;font-size:20px">🏠</button>
-        <input id="bookName" type="text" placeholder="帳本名稱（例如：室友、日本旅遊）" maxlength="16" />
+        <input id="bookName" type="text" placeholder="帳本名稱" maxlength="16" />
       </div>
-      <div id="bookTplWrap">
-        <div class="form-label">用途</div>
-        <div class="chip-pick" id="bookTpl"></div>
+      <div class="form-row">
+        <div class="lead" style="width:30px;font-size:13px;color:var(--ink-soft)">用途</div>
+        <input id="bookPurpose" type="text" placeholder="例如：家用、日本旅遊" maxlength="20" />
       </div>
+      <div id="bookTplWrap" hidden><div class="chip-pick" id="bookTpl"></div></div>
       <div id="bookImportWrap" hidden>
         <div class="form-label">從舊帳本帶入成員</div>
         <div class="chip-pick" id="bookImport"></div>
@@ -800,6 +809,10 @@
       <div class="chip-pick" id="bookMePick"></div>
       <div class="form-label">帳本類型</div>
       <div class="fund-opts" id="bookFund"></div>
+      <label class="profile-row book-fund-row" id="bookFundRow" hidden style="cursor:pointer">
+        <div class="name">公基金<small>成員先繳款，支出可由公基金扣</small></div>
+        <input type="checkbox" class="switch" id="bookFundOn" />
+      </label>
       <div id="bookBudgetWrap" hidden>
         <div class="form-label">共享預算（每月）</div>
         <div class="form-row"><input id="bookBudget" type="number" inputmode="numeric" placeholder="0 = 不設" /><span class="trail">元</span></div>
@@ -939,8 +952,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=49"></script>
-<script type="module" src="cloud.js?v=49"></script>
+<script src="app.js?v=50"></script>
+<script type="module" src="cloud.js?v=50"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
