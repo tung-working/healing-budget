@@ -3432,16 +3432,17 @@ function renderBalanceSheet() {
   const assets = [], debts = [];
   state.accounts.forEach(a => {
     const b = round2(accountBalance(a));
-    if (b > 0) assets.push({ ico: acctIconHtml(a, 26), name: a.name, amt: b });
-    else if (b < 0) debts.push({ ico: acctIconHtml(a, 26), name: a.name, amt: -b });
+    if (a.type === 'card') { if (b < 0) debts.push({ ico: acctIconHtml(a, 26), name: a.name, sub: '信用卡還沒繳', amt: -b }); }
+    else if (b !== 0) assets.push({ ico: acctIconHtml(a, 26), name: a.name, sub: b < 0 ? '餘額變負數，可能還沒填初始金額' : '', amt: b, acct: a.id });
   });
   allLoans().filter(l => !loanIsClosed(l)).forEach(l => {
     const r = loanRemaining(l);
     const row = { ico: `<span class="acct-badge emoji" style="width:26px;height:26px;font-size:15px">${l.direction === 'lend' ? '🤝' : '🙏'}</span>`, name: l.direction === 'lend' ? (l.counterparty || '朋友') + ' 欠我' : '欠 ' + (l.counterparty || '朋友'), amt: r };
+    row.sub = l.direction === 'lend' ? '借出去還沒收回' : '借來還沒還';
     (l.direction === 'lend' ? assets : debts).push(row);
   });
   const A = assets.reduce((s, x) => s + x.amt, 0), D = debts.reduce((s, x) => s + x.amt, 0), N = A - D;
-  const list = (rows, empty) => rows.length ? rows.sort((x, y) => y.amt - x.amt).map(r => `<div class="bs-row">${r.ico}<span>${escapeHtml(r.name)}</span><b>${money(r.amt)}</b></div>`).join('') : `<div class="bs-empty">${empty}</div>`;
+  const list = (rows, empty) => rows.length ? rows.sort((x, y) => y.amt - x.amt).map(r => `<div class="bs-row ${r.amt < 0 ? 'warn' : ''}" ${r.acct && r.amt < 0 ? `data-fix="${r.acct}"` : ''}>${r.ico}<span>${escapeHtml(r.name)}${r.sub ? `<small>${r.sub}</small>` : ''}</span><b>${r.amt < 0 && !hide ? '-' : ''}${money(r.amt)}</b></div>`).join('') : `<div class="bs-empty">${empty}</div>`;
   el.innerHTML = `
     <div class="card-head"><div class="card-title">資產負債表</div><small class="muted">現在這一刻</small></div>
     <div class="bs-net ${N < 0 ? 'neg' : ''}"><small>淨資產（資產 − 負債）</small><b>${N < 0 && !hide ? '-' : ''}${money(N)}</b>
@@ -3449,7 +3450,9 @@ function renderBalanceSheet() {
     <div class="bs-cols">
       <div class="bs-col"><div class="bs-h inc"><span>資產</span><b>${money(A)}</b></div>${list(assets, '還沒有資產')}</div>
       <div class="bs-col"><div class="bs-h exp"><span>負債</span><b>${money(D)}</b></div>${list(debts, '沒有負債 👍')}</div>
-    </div>`;
+    </div>
+    <div class="bs-note">負債只算「信用卡還沒繳」和「跟別人借的錢」，一般花費不算。</div>`;
+  el.querySelectorAll('[data-fix]').forEach(r => { r.onclick = () => openAcctForm(state.accounts.find(a => a.id === r.dataset.fix), null); });
 }
 
 // === 分類統計：這個月每個分類花多少（點開看明細）===
