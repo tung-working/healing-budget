@@ -2499,7 +2499,10 @@ function renderShared() {
       const bal = bookBalances(b);
       let side = `<div class="amt">$${fmt2(bookTotal(b))}</div><small>總花費</small>`;
       const hasItems = (bookItems[b.id] || []).length > 0;
-      if (!hasItems) side = `<div class="amt" style="color:var(--ink-mute)">—</div><small>還沒有記錄</small>`;
+      if (b.shared) {
+        const m = sharedMonth(b);
+        side = m.budget ? `<div class="amt ${m.left < 0 ? 'neg' : ''}">$${fmt2(m.left)}</div><small>本月預算還剩</small>` : `<div class="amt">$${fmt2(m.spent)}</div><small>本月支出</small>`;
+      } else if (!hasItems) side = `<div class="amt" style="color:var(--ink-mute)">—</div><small>還沒有記錄</small>`;
       else if (me && bal[me] !== undefined) {
         const v = bal[me];
         side = Math.abs(v) < 0.005
@@ -2509,7 +2512,7 @@ function renderShared() {
       return `<div class="book-card" data-book="${b.id}">
         <div class="book-ico">${iconHtml(null, b.emoji || '🏠')}</div>
         <div class="book-body">
-          <div class="book-name">${escapeHtml(b.name)}</div>
+          <div class="book-name">${escapeHtml(b.name)}${b.shared ? '<em class="book-kind">共享</em>' : ''}</div>
           <div class="book-meta">${b.members.map(m => escapeHtml(m.name)).join('、')}</div>
         </div>
         <div class="book-side">${side}</div>
@@ -2533,7 +2536,14 @@ function renderShared() {
   };
 }
 
+function sharedMonth(book, ym = todayISO().slice(0, 7)) {
+  const list = (bookItems[book.id] || []).filter(it => isExp(it) && it.date.startsWith(ym));
+  const spent = round2(list.reduce((s, it) => s + it.amount, 0));
+  const budget = Number(book.budget) || 0;
+  return { spent, budget, left: round2(budget - spent) };
+}
 function renderBookDetail(root, book) {
+  if (book.shared && bookTab === 'settle') bookTab = 'items';
   const items = (bookItems[book.id] || []).slice().sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
   const me = myMemberId(book);
   const bal = bookBalances(book);
@@ -2559,12 +2569,14 @@ function renderBookDetail(root, book) {
     <div class="big">$${fmt2(total)}</div>
     <div class="row">${book.members.map(m => `<span class="chip${m.id === me ? ' me' : ''}">${escapeHtml(m.name)}${m.id === me ? '（我）' : ''}</span>`).join('')}</div>
     ${book.fund ? (() => { const f = bookFund(book); return `<div class="mine fund-line" id="btnGoFund">🏦 公基金剩 <b>$${fmt2(f.left)}</b><small>繳了 $${fmt2(f.dep)} · 用掉 $${fmt2(f.spent)}</small></div>`; })() : ''}
-    ${mine}
+    ${book.shared ? (() => { const m = sharedMonth(book); return m.budget
+      ? `<div class="mine shared-budget" style="cursor:default">本月預算還剩 <b class="${m.left < 0 ? 'neg' : ''}">$${fmt2(m.left)}</b><small>預算 $${fmt2(m.budget)} · 已花 $${fmt2(m.spent)}</small><i class="sb-bar"><i style="width:${Math.min(100, Math.round(m.spent / m.budget * 100))}%"></i></i></div>`
+      : `<div class="mine" style="cursor:default">本月支出 <b>$${fmt2(m.spent)}</b></div>`; })() : mine}
   </div>
   <div class="seg book-tabs" id="bookTabs">
     <button data-tab="items" class="${bookTab === 'items' ? 'active' : ''}">明細</button>
     <button data-tab="stats" class="${bookTab === 'stats' ? 'active' : ''}">分類統計</button>
-    <button data-tab="settle" class="${bookTab === 'settle' ? 'active' : ''}">結算</button>
+    ${book.shared ? '' : `<button data-tab="settle" class="${bookTab === 'settle' ? 'active' : ''}">結算</button>`}
   </div>`;
 
   if (bookTab === 'stats') {
@@ -2648,6 +2660,7 @@ function renderBookDetail(root, book) {
           const myShare = (it.shares || {})[me] || 0;
           const net = it.payer === me ? round2(it.amount - myShare) : -myShare;
           if (it.payer === FUND) right = `<div class="tx-amount neutral"><small>公基金付</small>$${fmt2(it.amount)}</div>`;
+          else if (book.shared) right = `<div class="tx-amount expense"><small>${escapeHtml(memberName(book, it.payer))}</small>$${fmt2(it.amount)}</div>`;
           else
           right = Math.abs(net) < 0.005
             ? `<div class="tx-amount neutral"><small>${it.payer === me ? '僅本人分攤' : '無分攤'}</small></div>`
@@ -2657,7 +2670,7 @@ function renderBookDetail(root, book) {
           ${avatarHtml(book, it.payer)}
           <div class="tx-body">
             <div class="tx-title">${escapeHtml(it.title || '共同支出')}</div>
-            <div class="tx-meta">${it.cat ? `<span class="pill gray">${escapeHtml(it.cat)}</span> ` : ''}${it.payer === FUND ? '公基金' : escapeHtml(memberName(book, it.payer))} 付 $${fmt2(it.amount)} · ${n} 人${it.mode === 'custom' ? '自訂分' : '平分'}</div>
+            <div class="tx-meta">${it.cat ? `<span class="pill gray">${escapeHtml(it.cat)}</span> ` : ''}${it.payer === FUND ? '公基金' : escapeHtml(memberName(book, it.payer))} 付 $${fmt2(it.amount)}${book.shared ? '' : ` · ${n} 人${it.mode === 'custom' ? '自訂分' : '平分'}`}</div>
           </div>
           ${right}
         </div>`;
@@ -2729,7 +2742,7 @@ function renderBookDetail(root, book) {
   }
   html += book.fund
     ? `<div class="book-actions"><button class="btn-primary" id="btnAddShared">＋ 記一筆支出</button><button class="btn-primary fund" id="btnAddDeposit">🏦 繳公基金</button></div>`
-    : `<button class="btn-primary" id="btnAddShared" style="margin-top:16px">＋ 記一筆共同支出</button>`;
+    : `<button class="btn-primary" id="btnAddShared" style="margin-top:16px">＋ ${book.shared ? '記一筆支出' : '記一筆共同支出'}</button>`;
   root.innerHTML = html;
   bindBookDetail(book);
   $('#btnAddShared').onclick = () => openSharedForm();
@@ -2923,16 +2936,17 @@ async function deleteDeposit() {
 function openBookForm(book, focusMe = false) {
   if (!cloudUser) { showAuth(); return; }
   if (book) {
-    bookForm = { id: book.id, name: book.name, emoji: book.emoji || '🏠', members: book.members.map(m => ({ ...m })), me: myMemberId(book) || null, ownerUid: book.ownerUid, cats: bookCats(book).slice(), fund: !!book.fund };
+    bookForm = { id: book.id, name: book.name, emoji: book.emoji || '🏠', members: book.members.map(m => ({ ...m })), me: myMemberId(book) || null, ownerUid: book.ownerUid, cats: bookCats(book).slice(), fund: !!book.fund, shared: !!book.shared, budget: book.budget || 0 };
   } else {
     const myName = (cloudUser.name || cloudUser.email.split('@')[0] || '我').slice(0, 8);
     const mid = 'm' + uid();
-    bookForm = { id: null, name: '', emoji: '✈️', members: [{ id: mid, name: myName }], me: mid, tpl: 'trip', cats: BOOK_TEMPLATES[0].cats.slice(), importFrom: null, fund: false };
+    bookForm = { id: null, name: '', emoji: '✈️', members: [{ id: mid, name: myName }], me: mid, tpl: 'trip', cats: BOOK_TEMPLATES[0].cats.slice(), importFrom: null, fund: false, shared: false, budget: 0 };
   }
   $('#bookTplWrap').hidden = !!book;
   $('#bookImportWrap').hidden = !!book || books.length === 0;
   $('#bookNewCat').value = '';
-  $('#bookFormTitle').textContent = book ? '帳本設定' : '新增分帳';
+  $('#bookFormTitle').textContent = book ? '帳本設定' : '新增帳本';
+  $('#bookBudget').value = bookForm.budget || '';
   $('#bookName').value = bookForm.name;
   $('#bookNewMember').value = '';
   $('#btnDeleteBook').hidden = !(book && book.ownerUid === cloudUser.uid);
@@ -2980,10 +2994,15 @@ function renderBookForm() {
     iw.appendChild(b);
   });
   const fw = $('#bookFund');
-  fw.innerHTML = `<button type="button" class="fund-opt${bookForm.fund ? '' : ' active'}"><b>💸 誰付錢就記誰</b><small>例：出去玩輪流付，最後算誰該給誰多少</small></button>
-    <button type="button" class="fund-opt${bookForm.fund ? ' active' : ''}"><b>🏦 大家先湊一筆公基金</b><small>例：兄弟姊妹每月各繳 1 萬照顧爸媽，花費從公基金扣，隨時看剩多少；有人自己先墊也能記</small></button>`;
-  fw.children[0].onclick = () => { bookForm.fund = false; renderBookForm(); };
-  fw.children[1].onclick = () => { bookForm.fund = true; renderBookForm(); };
+  const kind = bookForm.shared ? 'shared' : bookForm.fund ? 'fund' : 'split';
+  fw.innerHTML = `<button type="button" class="fund-opt${kind === 'split' ? ' active' : ''}"><b>💸 分帳</b><small>每筆設定分攤對象，結算應收／應付</small></button>
+    <button type="button" class="fund-opt${kind === 'fund' ? ' active' : ''}"><b>🏦 公基金</b><small>成員先繳款，支出由公基金扣</small></button>
+    <button type="button" class="fund-opt${kind === 'shared' ? ' active' : ''}"><b>🏠 共享帳本</b><small>成員共同記帳，付款人自行負擔，不結算；可設每月共享預算</small></button>`;
+  const setKind = (k) => { bookForm.fund = k === 'fund'; bookForm.shared = k === 'shared'; renderBookForm(); };
+  fw.children[0].onclick = () => setKind('split');
+  fw.children[1].onclick = () => setKind('fund');
+  fw.children[2].onclick = () => setKind('shared');
+  $('#bookBudgetWrap').hidden = !bookForm.shared;
   // 分類
   const cw = $('#bookCats');
   cw.innerHTML = '';
@@ -3044,7 +3063,7 @@ async function saveBook() {
   if (bookForm.id && !bookForm.fund && (bookItems[bookForm.id] || []).some(it => it.kind === 'deposit' || it.payer === FUND)) {
     toast('這本已經有公基金紀錄，不能關掉公基金'); return;
   }
-  const data = { name, emoji: bookForm.emoji, members: bookForm.members, myMemberId: bookForm.me, cats: bookForm.cats, fund: !!bookForm.fund };
+  const data = { name, emoji: bookForm.emoji, members: bookForm.members, myMemberId: bookForm.me, cats: bookForm.cats, fund: !!bookForm.fund, shared: !!bookForm.shared, budget: bookForm.shared ? (parseFloat($('#bookBudget').value) || 0) : 0 };
   const src = !bookForm.id && bookForm.importFrom ? books.find(b => b.id === bookForm.importFrom) : null;
   if (src) { data.importUids = src.memberUids || []; data.importMe = src.me || {}; }
   $('#btnSaveBook').disabled = true;
@@ -3101,7 +3120,8 @@ function openSharedForm(item = null) {
     cat: item ? (item.cat || '') : '',
     wallet: item ? ((linkedTx(item.id) || {}).account || '') : defaultLinkWallet(),
   };
-  $('#sharedFormTitle').textContent = item ? '編輯共同支出' : '記一筆共同支出';
+  $('#sharedFormTitle').textContent = book.shared ? (item ? '編輯支出' : '記一筆支出') : (item ? '編輯共同支出' : '記一筆共同支出');
+  $('#shSplitWrap').hidden = !!book.shared;
   $('#btnDeleteShared').hidden = !item;
   $('#shAmount').value = item ? item.amount : '';
   $('#shTitle').value = item ? (item.title || '') : '';
@@ -3194,7 +3214,9 @@ async function saveShared() {
   const amount = round2(parseFloat($('#shAmount').value) || 0);
   if (amount <= 0) { toast('請輸入金額'); return; }
   let shares = {};
-  if (shForm.mode === 'equal') {
+  if (book.shared) {
+    shares = { [shForm.payer]: amount };
+  } else if (shForm.mode === 'equal') {
     const ids = book.members.map(m => m.id).filter(id => shForm.parts.has(id));
     if (!ids.length) { toast('至少要分給一個人'); return; }
     shares = equalShares(amount, ids);
@@ -3212,7 +3234,7 @@ async function saveShared() {
   try {
     await window.Cloud.saveItem(book.id, item);
     const meId = myMemberId(book);
-    if (meId && item.payer === meId) syncLinkedTx(book, item, shForm.wallet, shares[meId] || 0, '共同支出', item.title || '共同支出');
+    if (meId && item.payer === meId) syncLinkedTx(book, item, shForm.wallet, shares[meId] || 0, book.shared ? (item.cat || '共同支出') : '共同支出', item.title || item.cat || '共同支出');
     else { removeLinkedTx(item.id); reconcileOwedTx(book.id); }
     closeDialog('dlgShared');
     toast(shForm.id ? '已更新' : '已記錄 ✓');

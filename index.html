@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=47" />
+<link rel="stylesheet" href="styles.css?v=48" />
 </head>
 <body>
 
@@ -798,8 +798,12 @@
       </div>
       <div class="form-label" id="bookMeLabel">我是誰</div>
       <div class="chip-pick" id="bookMePick"></div>
-      <div class="form-label">這本帳怎麼記</div>
+      <div class="form-label">帳本類型</div>
       <div class="fund-opts" id="bookFund"></div>
+      <div id="bookBudgetWrap" hidden>
+        <div class="form-label">共享預算（每月）</div>
+        <div class="form-row"><input id="bookBudget" type="number" inputmode="numeric" placeholder="0 = 不設" /><span class="trail">元</span></div>
+      </div>
       <div class="form-label">分類</div>
       <div class="chip-pick" id="bookCats"></div>
       <div class="form-row">
@@ -844,6 +848,7 @@
         <div class="form-label">從我的哪個帳戶付</div>
         <div class="chip-pick" id="shWallet"></div>
       </div>
+      <div id="shSplitWrap">
       <div class="form-label">怎麼分</div>
       <div class="seg" id="shMode">
         <button data-mode="equal" class="active">平分</button>
@@ -851,6 +856,7 @@
       </div>
       <div class="share-list" id="shShares"></div>
       <div class="share-sum" id="shSum"></div>
+      </div>
       <button class="btn-primary" id="btnSaveShared">儲存</button>
     </div>
   </div>
@@ -933,8 +939,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=47"></script>
-<script type="module" src="cloud.js?v=47"></script>
+<script src="app.js?v=48"></script>
+<script type="module" src="cloud.js?v=48"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
