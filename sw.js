@@ -1,5 +1,5 @@
 // Service Worker：只快取本站檔案（Firebase / Google 的請求一律直接走網路）
-const CACHE = 'cowallet-v43';
+const CACHE = 'cowallet-v44';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './cloud.js', './manifest.json', './icon.svg', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

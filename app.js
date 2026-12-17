@@ -3585,17 +3585,16 @@ function openInstForm(planId = null) {
   $('#instN').value = p ? p.n : 12;
   $('#instDate').value = p ? p.list[0].date : todayISO();
   $('#instFirst').value = p && p.list[0].amount !== p.list[p.list.length - 1].amount ? p.list[0].amount : '';
-  ['#instName', '#instTotal', '#instN', '#instDate', '#instFirst'].forEach(q => { $(q).disabled = !!p; });
-  $('#btnInstSave').hidden = !!p;
+  ['#instTotal', '#instN', '#instDate', '#instFirst'].forEach(q => { $(q).disabled = !!p; });
+  $('#btnInstSave').textContent = p ? '儲存' : '新增分期';
   $('#btnInstDelete').hidden = !p;
   const drawCards = () => {
-    $('#instCards').innerHTML = cards.map(a => `<button class="wallet-chip with-ico ${a.id === instForm.card ? 'active' : ''}" data-ic="${a.id}" ${p ? 'disabled' : ''}>${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
+    $('#instCards').innerHTML = cards.map(a => `<button class="wallet-chip with-ico ${a.id === instForm.card ? 'active' : ''}" data-ic="${a.id}">${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
     $$('#instCards [data-ic]').forEach(b => { b.onclick = () => { instForm.card = b.dataset.ic; drawCards(); }; });
   };
   drawCards();
   const tags = tagsFor('expense');
   $('#instTag').innerHTML = (tags.includes(instForm.tag) ? tags : [instForm.tag, ...tags]).map(t => `<option ${t === instForm.tag ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
-  $('#instTag').disabled = !!p;
   $('#instList').innerHTML = p ? `<div class="tx-card">${p.list.map(t => txItemHtml(t)).join('')}</div>` : '';
   const upd = () => {
     const tot = parseFloat($('#instTotal').value) || 0, n = parseInt($('#instN').value) || 0;
@@ -3624,6 +3623,16 @@ function addMonthsISO(iso, k) {
 }
 function saveInst() {
   const name = $('#instName').value.trim();
+  if (instForm.id) {   // 已有的分期：可改卡片、品項、分類（金額期數不動）
+    if (!name) { toast('請輸入品項'); return; }
+    const tag = $('#instTag').value;
+    state.transactions.forEach(t => {
+      if (!t.inst || t.inst.g !== instForm.id) return;
+      t.account = instForm.card; t.tag = tag; t.inst.name = name;
+      t.note = `${name}（${t.inst.i + 1}/${t.inst.n}）`.slice(0, 50);
+    });
+    saveData(); closeDialog('dlgInst'); toast('已更新'); rerender(); return;
+  }
   const total = parseFloat($('#instTotal').value);
   const n = parseInt($('#instN').value);
   const start = $('#instDate').value || todayISO();
