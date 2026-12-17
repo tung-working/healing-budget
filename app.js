@@ -653,15 +653,39 @@ const HOME_PARTS = [
 function applyHomeParts() {
   const off = state.homeHidden || [];
   $$('[data-home]').forEach(el => { el.hidden = off.includes(el.dataset.home); });
+  const grid = $('.home-grid');
+  if (grid) homeOrderKeys().forEach(k => { const e = grid.querySelector(`:scope > [data-home="${k}"]`); if (e) grid.appendChild(e); });
+}
+// 首頁卡片順序（錢包快捷鈕固定在最上面，不參與排序）
+function homeOrderKeys() {
+  const keys = HOME_PARTS.map(p => p.k).filter(k => k !== 'wallets');
+  const ord = state.homeOrder || [];
+  return keys.slice().sort((a, b) => {
+    const ia = ord.indexOf(a), ib = ord.indexOf(b);
+    return (ia < 0 ? 100 + keys.indexOf(a) : ia) - (ib < 0 ? 100 + keys.indexOf(b) : ib);
+  });
 }
 function renderHomeToggles() {
   const el = $('#homeToggles');
   if (!el) return;
   const off = state.homeHidden || [];
-  el.innerHTML = HOME_PARTS.map(p => `<label class="profile-row" style="cursor:pointer">
-      <div class="name">${p.name}</div>
-      <input type="checkbox" class="switch" data-part="${p.k}" ${off.includes(p.k) ? '' : 'checked'} />
-    </label>`).join('');
+  const name = (k) => HOME_PARTS.find(p => p.k === k).name;
+  const keys = homeOrderKeys();
+  const row = (k, i) => `<div class="profile-row hm-row">
+      ${i === undefined ? '<span class="hm-fix">置頂</span>' : `<span class="hm-mv"><button data-mv="${k}" data-d="-1" ${i === 0 ? 'disabled' : ''}>▲</button><button data-mv="${k}" data-d="1" ${i === keys.length - 1 ? 'disabled' : ''}>▼</button></span>`}
+      <div class="name">${name(k)}</div>
+      <input type="checkbox" class="switch" data-part="${k}" ${off.includes(k) ? '' : 'checked'} />
+    </div>`;
+  el.innerHTML = row('wallets') + keys.map((k, i) => row(k, i)).join('');
+  el.querySelectorAll('[data-mv]').forEach(b => {
+    b.onclick = () => {
+      const ks = homeOrderKeys(), i = ks.indexOf(b.dataset.mv), j = i + Number(b.dataset.d);
+      if (j < 0 || j >= ks.length) return;
+      [ks[i], ks[j]] = [ks[j], ks[i]];
+      state.homeOrder = ks;
+      saveData(); applyHomeParts(); renderHomeToggles();
+    };
+  });
   el.querySelectorAll('[data-part]').forEach(cb => {
     cb.onchange = () => {
       const set = new Set(state.homeHidden || []);

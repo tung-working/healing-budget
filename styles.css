@@ -987,3 +987,9 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .dialog-bg.page .dialog-head .title { font-size: 17px; }
 @media (min-width: 600px) { .dialog-bg.page .dialog { max-width: 520px; margin: 0 auto; } }
 .dialog-bg.page .dialog-head > span:first-child { order: 2; }
+
+.hm-row { cursor: default; }
+.hm-mv { display: flex; flex-direction: column; gap: 2px; }
+.hm-mv button { width: 30px; height: 22px; border-radius: 7px; background: var(--hover); color: var(--blue-deep); font-size: 11px; line-height: 22px; }
+.hm-mv button:disabled { opacity: .25; }
+.hm-fix { width: 30px; font-size: 11px; color: var(--ink-mute); text-align: center; }
