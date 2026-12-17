@@ -2230,6 +2230,7 @@ window.App = {
   },
   onBookItems(id, items) {
     bookItems[id] = items;
+    reconcileOwedTx(id);
     if (currentView === 'shared') renderShared();
   },
 };
@@ -2699,6 +2700,42 @@ function syncLinkedTx(book, item, walletId, share, tag, title) {
   if (i >= 0) state.transactions[i] = tx; else state.transactions.push(tx);
   saveData();
 }
+// 別人先付、我有分到的共同支出 → 自動記成我的支出（只記我那一份，不動任何帳戶餘額）
+function reconcileOwedTx(bookId) {
+  const book = books.find(b => b.id === bookId);
+  if (!book || !state || !Array.isArray(state.transactions)) return;
+  const me = myMemberId(book);
+  if (!me) return;
+  const items = bookItems[bookId] || [];
+  const want = {};
+  items.forEach(it => {
+    if (it.kind !== 'expense' || it.payer === me || it.payer === FUND) return;
+    const share = round2((it.shares || {})[me] || 0);
+    if (share <= 0) return;
+    const payer = (book.members.find(m => m.id === it.payer) || {}).name || '別人';
+    want['bk_' + it.id] = { it, share, payer };
+  });
+  let changed = false;
+  // 刪掉已經不該存在的（項目刪了、改成我付、我沒分到）
+  for (let i = state.transactions.length - 1; i >= 0; i--) {
+    const t = state.transactions[i];
+    if (t.link && t.link.owed && t.link.book === bookId && !want[t.id]) { state.transactions.splice(i, 1); changed = true; }
+  }
+  Object.entries(want).forEach(([id, { it, share, payer }]) => {
+    const i = state.transactions.findIndex(t => t.id === id);
+    const old = i >= 0 ? state.transactions[i] : null;
+    if (old && !(old.link && old.link.owed)) return;   // 我自己付的那種，交給 syncLinkedTx
+    const tx = {
+      id, wallet: old ? old.wallet : ((state.wallets[0] || {}).id || ''), type: 'expense', amount: share,
+      tag: '共同支出', note: `${book.name}・${it.title || it.cat || '共同支出'}（${payer} 先付）`.slice(0, 50), date: it.date,
+      link: { book: bookId, item: it.id, share, owed: true },
+    };
+    if (old && JSON.stringify(old) === JSON.stringify(tx)) return;
+    if (i >= 0) state.transactions[i] = tx; else state.transactions.push(tx);
+    changed = true;
+  });
+  if (changed) { saveData(); rerender(); }
+}
 function removeLinkedTx(itemId) {
   const i = state.transactions.findIndex(t => t.id === 'bk_' + itemId);
   if (i >= 0) { state.transactions.splice(i, 1); saveData(); }
@@ -3044,7 +3081,7 @@ async function saveShared() {
     await window.Cloud.saveItem(book.id, item);
     const meId = myMemberId(book);
     if (meId && item.payer === meId) syncLinkedTx(book, item, shForm.wallet, shares[meId] || 0, '共同支出', item.title || '共同支出');
-    else removeLinkedTx(item.id);
+    else { removeLinkedTx(item.id); reconcileOwedTx(book.id); }
     closeDialog('dlgShared');
     toast(shForm.id ? '已更新' : '已記錄 ✓');
   } catch (e) { console.warn(e); toast('儲存失敗，請再試一次'); }
