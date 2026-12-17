@@ -859,3 +859,9 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .tr-arrow { text-align: center; color: var(--blue); font-size: 18px; font-weight: 700; margin: -2px 0 -6px; }
 #dlgTransfer .form-row select { flex: 1; border: none; background: transparent; font-size: 15.5px; outline: none; color: var(--ink); }
 .tr-cards { flex-wrap: wrap; margin-bottom: 6px; }
+/* 今日收支：縮成一條細列 */
+.card[data-home="today"] { padding: 9px 16px; }
+.card[data-home="today"] .today-row { gap: 0; }
+.card[data-home="today"] .today-cell { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 0 !important; }
+.card[data-home="today"] .today-cell .lbl { font-size: 12.5px; margin: 0; }
+.card[data-home="today"] .today-cell .val { font-size: 16px; margin: 0; }
