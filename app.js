@@ -6,6 +6,7 @@
 const STORAGE_KEY = 'healing-budget-v1';
 
 const DEFAULT_TAG_EMOJI = {
+  '薪水': '💰', '獎金': '🎉', '回饋': '🎁', '投資': '📈', '股息': '📊', '租金': '🏠', '紅包': '🧧', '副業': '💼', '退款': '↩️',
   '共同支出': '👥', '公基金': '🏦',
   '日用': '🧺','菜錢': '🥬','吃喝': '🍱','早餐': '🍞','午餐': '🍗',
   '晚餐': '🍚','宵夜': '🍜','飲品': '🥤','咖啡': '☕','水果': '🍉',
@@ -741,7 +742,7 @@ function txItemHtml(t, opts = {}) {
   const w = state.wallets.find(x => x.id === t.wallet);
   // 錢包名永遠顯示（讓使用者一眼就分得出哪個錢包）
   const a = t.account && (state.accounts || []).find(x => x.id === t.account);
-  const walletPart = (w ? ` · <span class="tx-wallet">${escapeHtml(w.name)}</span>` : '') + (a ? ` <span class="tx-wallet acct">${wType(a).ico} ${escapeHtml(a.name)}</span>` : '');
+  const walletPart = (w ? ` · <span class="tx-wallet">${escapeHtml(w.name)}</span>` : '') + (a ? ` <span class="tx-wallet acct">${acctIconHtml(a, 14)} ${escapeHtml(a.name)}</span>` : '');
   return `<div class="tx-item" data-id="${t.id}">
     <div class="tx-ico">${iconHtml(t.tag)}</div>
     <div class="tx-body">
@@ -863,7 +864,7 @@ function renderReportAccounts() {
     if (a.type === 'card') { val = b < 0 ? `未繳 $${fmt(-b)}` : '已繳清'; cls = b < 0 ? 'neg' : 'muted'; }
     if (hide) { val = '✱✱✱'; cls = 'muted'; }
     return `<div class="acct-row" style="cursor:default">
-      <span class="acct-ico">${t.ico}</span>
+      ${acctIconHtml(a, 34)}
       <span class="acct-nm">${escapeHtml(a.name)}<small>${t.name}</small></span>
       <span class="acct-val ${cls}">${val}</span>
     </div>`;
@@ -883,15 +884,23 @@ function renderAccountsView() {
   $('#acctHero').innerHTML = `
     <div><small>現有的錢</small><b>${money(have)}</b></div>
     <div><small>信用卡未繳</small><b class="${owe ? 'exp' : ''}">${money(owe)}</b></div>`;
-  $('#acctList').innerHTML = bals.map(({ a, b }) => {
+  const rowHtml = ({ a, b }) => {
     const t = wType(a);
     let val = money(b), cls = b < 0 ? 'neg' : '';
     if (a.type === 'card') { val = hide ? '✱✱✱' : b < 0 ? `未繳 $${fmt(-b)}` : '已繳清'; cls = b < 0 ? 'neg' : 'muted'; }
     return `<div class="acct-row${acctViewSel === a.id ? ' on' : ''}" data-a="${a.id}">
-      <span class="acct-ico">${t.ico}</span>
+      ${acctIconHtml(a, 36)}
       <span class="acct-nm">${escapeHtml(a.name)}<small>${t.name}</small></span>
       <span class="acct-val ${cls}">${val}</span>
     </div>`;
+  };
+  // 依類型分組，每組標題右邊是小計
+  $('#acctList').innerHTML = ACCT_GROUPS.map(([k, label]) => {
+    const g = bals.filter(x => (x.a.type || 'cash') === k || (k === 'cash' && x.a.type === 'general'));
+    if (!g.length) return '';
+    const sum = round2(g.reduce((s2, x) => s2 + x.b, 0));
+    const sumTxt = hide ? '✱✱✱' : k === 'card' ? (sum < 0 ? `未繳 $${fmt(-sum)}` : '已繳清') : money(sum);
+    return `<div class="acct-group-title"><span>${label}</span><span>${sumTxt}</span></div>` + g.map(rowHtml).join('');
   }).join('');
   $$('#acctList .acct-row').forEach(r => { r.onclick = () => { acctViewSel = acctViewSel === r.dataset.a ? null : r.dataset.a; renderAccountsView(); }; });
   // 點某個帳戶 → 下面列它的記錄
@@ -900,7 +909,7 @@ function renderAccountsView() {
   if (!sel) { wrap.innerHTML = ''; return; }
   const list = state.transactions.filter(t => t.account === sel.id).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 30);
   wrap.innerHTML = `<div class="card" style="margin:0 16px 12px">
-    <div class="card-head"><div class="card-title">${wType(sel).ico} ${escapeHtml(sel.name)} 的記錄</div></div>
+    <div class="card-head"><div class="card-title" style="display:flex;align-items:center;gap:8px">${acctIconHtml(sel, 24)} ${escapeHtml(sel.name)} 的記錄</div></div>
     ${list.length ? `<div class="tx-card">${list.map(t => txItemHtml(t)).join('')}</div>` : `<div class="empty" style="padding:10px 0"><p>還沒有記錄</p></div>`}
   </div>`;
   wrap.querySelectorAll('.tx-item').forEach(el => {
@@ -1031,7 +1040,6 @@ function renderWalletEditor(sel = walletEditTarget) {
   walletEditTarget = sel;
   renderListEditor(sel, 'wallet');
 }
-function renderAccountEditor(sel) { renderListEditor(sel, 'account'); }
 // 錢包（用途）與付款方式（帳戶）共用的編輯清單
 function renderListEditor(sel, kind) {
   const isAcct = kind === 'account';
@@ -1133,10 +1141,24 @@ function renderListEditor(sel, kind) {
   we.appendChild(addRow);
 }
 
+// 支出、收入各用一組分類
+const DEFAULT_INCOME_TAGS = ['薪水', '獎金', '回饋', '投資', '股息', '租金', '紅包', '其他'];
+function tagsFor(type) {
+  if (type !== 'income') return state.tags;
+  if (!Array.isArray(state.incomeTags) || !state.incomeTags.length) state.incomeTags = DEFAULT_INCOME_TAGS.slice();
+  return state.incomeTags;
+}
+let tagEditType = 'expense';
 function renderTagEditor() {
   const te = $('#tagEdit');
   te.innerHTML = '';
-  state.tags.forEach((tag, idx) => {
+  const tags = tagsFor(tagEditType);
+  const seg = document.createElement('div');
+  seg.className = 'seg'; seg.style.margin = '2px 0 8px';
+  seg.innerHTML = `<button data-t="expense" class="${tagEditType === 'expense' ? 'active' : ''}">支出分類</button><button data-t="income" class="${tagEditType === 'income' ? 'active' : ''}">收入分類</button>`;
+  seg.querySelectorAll('button').forEach(b => { b.onclick = () => { tagEditType = b.dataset.t; renderTagEditor(); }; });
+  te.appendChild(seg);
+  tags.forEach((tag, idx) => {
     const row = document.createElement('div');
     row.className = 'wallet-edit-row';
     row.innerHTML = `
@@ -1150,10 +1172,10 @@ function renderTagEditor() {
     icoBtn.onclick = () => openEmojiPicker(tag);
     inp.onchange = () => {
       const newName = inp.value.trim();
-      if (!newName || state.tags.includes(newName)) { inp.value = state.tags[idx]; return; }
-      const old = state.tags[idx];
-      state.tags[idx] = newName;
-      state.transactions.forEach(t => { if (t.tag === old) t.tag = newName; });
+      if (!newName || tags.includes(newName)) { inp.value = tags[idx]; return; }
+      const old = tags[idx];
+      tags[idx] = newName;
+      state.transactions.forEach(t => { if (t.tag === old && (t.type === 'income') === (tagEditType === 'income')) t.tag = newName; });
       if (state.tagEmojis[old]) {
         state.tagEmojis[newName] = state.tagEmojis[old];
         delete state.tagEmojis[old];
@@ -1163,8 +1185,8 @@ function renderTagEditor() {
     };
     del.onclick = () => {
       if (!confirm(`刪除分類「${tag}」？已使用此分類的紀錄會改成「其他」`)) return;
-      state.tags.splice(idx, 1);
-      state.transactions.forEach(t => { if (t.tag === tag) t.tag = '其他'; });
+      tags.splice(idx, 1);
+      state.transactions.forEach(t => { if (t.tag === tag && (t.type === 'income') === (tagEditType === 'income')) t.tag = '其他'; });
       saveData();
       renderTagEditor();
     };
@@ -1193,7 +1215,7 @@ function closeDialog(id) { $('#' + id).classList.remove('show'); }
 function openEntryDialog(tx = null, type = 'expense') {
   editingId = tx ? tx.id : null;
   entryType = tx ? tx.type : type;
-  selectedTag = tx ? tx.tag : (state.tags[0] || '其他');
+  selectedTag = tx ? tx.tag : (tagsFor(entryType)[0] || '其他');
   entryWallet = tx ? tx.wallet : (state.wallets.some(w => w.id === currentWallet) ? currentWallet : (state.wallets[0]?.id || 'w1'));
   entryAccount = tx ? (tx.account || '') : defaultAccount();
   entryDate = tx ? tx.date : todayISO();
@@ -1221,7 +1243,9 @@ function openEntryDialog(tx = null, type = 'expense') {
 function renderTagGrid() {
   const grid = $('#tagGrid');
   grid.innerHTML = '';
-  state.tags.forEach(tag => {
+  const list = tagsFor(entryType).slice();
+  if (selectedTag && !list.includes(selectedTag)) list.unshift(selectedTag);  // 舊記錄用了另一組的分類
+  list.forEach(tag => {
     const cell = document.createElement('button');
     cell.className = 'cat-cell' + (selectedTag === tag ? ' selected ' + entryType : '');
     cell.innerHTML = `<span class="ico">${iconHtml(tag)}</span><span class="lbl">${escapeHtml(tag)}</span>`;
@@ -1245,14 +1269,15 @@ function renderEntryWalletChips() {
   state.accounts.forEach(a => {
     const c = document.createElement('button');
     c.className = 'wallet-chip' + (entryAccount === a.id ? ' active' : '');
-    c.textContent = `${wType(a).ico} ${a.name}`;
+    c.innerHTML = `${acctIconHtml(a, 20)} ${escapeHtml(a.name)}`;
+    c.classList.add('with-ico');
     c.onclick = () => { entryAccount = a.id; renderEntryWalletChips(); };
     aw.appendChild(c);
   });
   const add = document.createElement('button');
   add.className = 'wallet-chip';
   add.textContent = '＋';
-  add.onclick = () => { renderAccountEditor('#acctEditDlg'); openDialog('dlgAccounts'); };
+  add.onclick = () => openAcctForm(null, null);
   aw.appendChild(add);
   state.wallets.forEach(w => {
     const c = document.createElement('button');
@@ -1411,11 +1436,12 @@ function saveNewTag() {
   }
   const name = $('#newTagName').value.trim().slice(0, 6);
   if (!name) { toast('請輸入分類名稱'); return; }
-  if (state.tags.includes(name)) {
+  const tl = tagsFor(pickerSource === 'grid' ? entryType : tagEditType);
+  if (tl.includes(name)) {
     state.tagEmojis[name] = pickedEmoji;
     selectedTag = name;
   } else {
-    state.tags.push(name);
+    tl.push(name);
     state.tagEmojis[name] = pickedEmoji;
     selectedTag = name;
   }
@@ -1532,6 +1558,7 @@ function exportJSON() {
     state: {
       wallets: state.wallets,
       tags: state.tags,
+      incomeTags: state.incomeTags,
       tagEmojis: state.tagEmojis,
       transactions: state.transactions,
       monthlyBudget: state.monthlyBudget,
@@ -1715,6 +1742,7 @@ function bindEvents() {
   $$('#typeToggle button').forEach(b => {
     b.onclick = () => {
       entryType = b.dataset.type;
+      if (!tagsFor(entryType).includes(selectedTag)) selectedTag = tagsFor(entryType)[0] || '其他';
       $$('#typeToggle button').forEach(x => x.classList.toggle('active', x === b));
       renderTagGrid();
       renderCalcDisplay();
@@ -1744,12 +1772,14 @@ function bindEvents() {
   // 轉帳
   $('#btnSaveTransfer').onclick = saveTransfer;
   $('#btnAcctDone').onclick = () => {
-    // 打了名字但忘了按 ＋：按完成時幫忙加進去
-    const last = $('#acctEditDlg .wallet-edit-row:last-child');
-    if (last && last.querySelector('input').value.trim()) last.querySelector('.del-btn').click();
     closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); if (currentView === 'accounts') renderAccountsView(); };
   $$('#trKind button').forEach(b => { b.onclick = () => { trKind = b.dataset.k; fillTransferOptions(); }; });
   $('#btnAcctManage').onclick = () => { renderAccountEditor('#acctEditDlg'); openDialog('dlgAccounts'); };
+  $('#btnAfSave').onclick = saveAcctForm;
+  $('#btnAfDelete').onclick = deleteAcctForm;
+  $('#afIcon').onclick = openIconPicker;
+  $('#afName').oninput = () => { if (!acctForm.icon) renderAcctForm(); };
+  $$('#afType button').forEach(b => { b.onclick = () => { acctForm.type = b.dataset.t; renderAcctForm(); }; });
   $('#btnAcctTransfer').onclick = () => { trKind = 'account'; openTransferDialog(); };
 
   // Dialog 關閉
@@ -2880,6 +2910,7 @@ function applyPendingMigrate() {
     else if (DEFAULT_NAMES.includes(cur.name) && w.name) cur.name = w.name;
   });
   (d.tags || []).forEach(t => { if (!state.tags.includes(t)) state.tags.push(t); });
+  (d.incomeTags || []).forEach(t => { const l = tagsFor('income'); if (!l.includes(t)) l.push(t); });
   Object.entries(d.tagEmojis || {}).forEach(([k, v]) => { if (!state.tagEmojis[k]) state.tagEmojis[k] = v; });
   (d.transactions || []).forEach(t => { if (!has(state.transactions, t.id)) { state.transactions.push(t); nTx++; } });
   state.loans = state.loans || [];
@@ -2914,4 +2945,170 @@ function renderAccountsCard() {
   el.querySelectorAll('.acct-row').forEach(r => {
     r.onclick = () => { currentWallet = r.dataset.w; closeDialog('dlgPickWallet'); renderHome(); };
   });
+}
+
+// ============================================
+// === 帳戶圖示：品牌色徽章（不是官方 logo）＋ 通用圖示 ＋ 自己上傳
+// ============================================
+const ACCT_BRANDS = [
+  // 銀行
+  { k: 'cathay', t: '國泰', bg: '#00855F', g: 'bank', m: /國泰/ },
+  { k: 'taishin', t: '台新', bg: '#D7000F', g: 'bank', m: /台新/ },
+  { k: 'richart', t: 'Richart', bg: '#F5B400', fg: '#3A2A00', g: 'bank', m: /richart/i, s: 1 },
+  { k: 'ctbc', t: '中信', bg: '#00704A', g: 'bank', m: /中信|中國信託|ctbc/i },
+  { k: 'esun', t: '玉山', bg: '#00A19A', g: 'bank', m: /玉山/ },
+  { k: 'fubon', t: '富邦', bg: '#0067B1', g: 'bank', m: /富邦/ },
+  { k: 'sinopac', t: '永豐', bg: '#C8102E', g: 'bank', m: /永豐|dawho/i },
+  { k: 'mega', t: '兆豐', bg: '#9E1B32', g: 'bank', m: /兆豐/ },
+  { k: 'first', t: '一銀', bg: '#B5121B', g: 'bank', m: /第一|一銀/ },
+  { k: 'hnb', t: '華南', bg: '#C4161C', g: 'bank', m: /華南/ },
+  { k: 'tcb', t: '合庫', bg: '#00843D', g: 'bank', m: /合庫|合作金庫/ },
+  { k: 'bot', t: '台銀', bg: '#004B8D', g: 'bank', m: /台銀|臺銀|台灣銀行/ },
+  { k: 'landbank', t: '土銀', bg: '#2E7D32', g: 'bank', m: /土銀|土地銀行/ },
+  { k: 'chb', t: '彰銀', bg: '#D7000F', g: 'bank', m: /彰銀|彰化/ },
+  { k: 'post', t: '郵局', bg: '#00733C', g: 'bank', m: /郵局|郵政/ },
+  { k: 'ubot', t: '聯邦', bg: '#E60012', g: 'bank', m: /聯邦/ },
+  { k: 'yuanta', t: '元大', bg: '#0A4DA2', g: 'bank', m: /元大/ },
+  { k: 'skb', t: '新光', bg: '#E4002B', g: 'bank', m: /新光/ },
+  { k: 'scsb', t: '上海', bg: '#B8202F', g: 'bank', m: /上海/ },
+  { k: 'kgi', t: '凱基', bg: '#003F7D', g: 'bank', m: /凱基/ },
+  { k: 'feib', t: '遠東', bg: '#F26522', g: 'bank', m: /遠東|bankee/i },
+  { k: 'dbs', t: 'DBS', bg: '#E2231A', g: 'bank', m: /星展|dbs/i },
+  { k: 'hsbc', t: 'HSBC', bg: '#DB0011', g: 'bank', m: /匯豐|hsbc/i, s: 1 },
+  { k: 'sc', t: '渣打', bg: '#0473EA', g: 'bank', m: /渣打/ },
+  { k: 'linebank', t: 'LINE\nBank', bg: '#06C755', g: 'bank', m: /line\s*bank/i, s: 1 },
+  { k: 'nextbank', t: '將來', bg: '#5B3CC4', g: 'bank', m: /將來/ },
+  { k: 'rakuten', t: '樂天', bg: '#BF0000', g: 'bank', m: /樂天/ },
+  // 電子支付
+  { k: 'linepay', t: 'LINE\nPay', bg: '#06C755', g: 'epay', m: /line\s*pay/i, s: 1 },
+  { k: 'jko', t: '街口', bg: '#E60012', g: 'epay', m: /街口/ },
+  { k: 'pxpay', t: '全支付', bg: '#FFD200', fg: '#1A1A1A', g: 'epay', m: /全支付/, s: 1 },
+  { k: 'easywallet', t: '悠遊', bg: '#0091DA', g: 'epay', m: /悠遊/ },
+  { k: 'ipass', t: 'iPASS', bg: '#1A9E48', g: 'epay', m: /ipass|一卡通/i, s: 1 },
+  { k: 'pi', t: 'Pi', bg: '#2F80ED', g: 'epay', m: /^pi\b|pi錢包|pi拍/i },
+  { k: 'icash', t: 'icash', bg: '#00A3A6', g: 'epay', m: /icash/i, s: 1 },
+  { k: 'twpay', t: '台灣\nPay', bg: '#0098D8', g: 'epay', m: /台灣\s*pay/i, s: 1 },
+  { k: 'applepay', t: ' Pay', bg: '#111111', g: 'epay', m: /apple/i, s: 1 },
+  { k: 'googlepay', t: 'G Pay', bg: '#FFFFFF', fg: '#3C4043', bd: 1, g: 'epay', m: /google/i, s: 1 },
+  { k: 'paypal', t: 'PayPal', bg: '#003087', g: 'epay', m: /paypal/i, s: 1 },
+  { k: 'alipay', t: '支', bg: '#1677FF', g: 'epay', m: /支付寶|alipay/i },
+  { k: 'wechat', t: '微信', bg: '#07C160', g: 'epay', m: /微信|wechat/i },
+  // 卡組織
+  { k: 'visa', t: 'VISA', bg: '#FFFFFF', fg: '#1A1F71', bd: 1, g: 'card', m: /visa/i, s: 1, i: 1 },
+  { k: 'master', t: '', bg: '#FFFFFF', bd: 1, g: 'card', m: /master/i, mc: 1 },
+  { k: 'jcb', t: 'JCB', bg: '#FFFFFF', fg: '#0B4EA2', bd: 1, g: 'card', m: /jcb/i, s: 1, i: 1 },
+  { k: 'amex', t: 'AMEX', bg: '#2E77BC', g: 'card', m: /amex|美國運通/i, s: 1 },
+  { k: 'unionpay', t: '銀聯', bg: '#D7000F', g: 'card', m: /銀聯|union/i },
+];
+const ACCT_EMOJI = ['💵', '👛', '🏦', '💳', '📱', '🪙', '🐷', '💰', '📈', '🏠', '🚗', '🎁', '✈️', '🛒', '🎓', '❤️'];
+const TYPE_EMOJI = { cash: '💵', bank: '🏦', epay: '📱', card: '💳', general: '👛' };
+function guessAcctIcon(name) { const b = ACCT_BRANDS.find(x => x.m && x.m.test(name)); return b ? 'b:' + b.k : ''; }
+function brandBadge(b, size) {
+  const fs = Math.round(size * (b.s ? (b.t.length > 5 ? .2 : .26) : (b.t.length > 2 ? .26 : .36)));
+  const inner = b.mc
+    ? `<span class="mc"><i></i><i></i></span>`
+    : escapeHtml(b.t).replace(/\n/g, '<br>');
+  return `<span class="acct-badge" style="width:${size}px;height:${size}px;background:${b.bg};color:${b.fg || '#fff'};font-size:${fs}px;${b.bd ? 'box-shadow:inset 0 0 0 1px #E3E6EA;' : ''}${b.i ? 'font-style:italic;' : ''}">${inner}</span>`;
+}
+function acctIconHtml(a, size = 34) {
+  const ic = (a && a.icon) || '';
+  if (ic.startsWith('img:')) return `<span class="acct-badge" style="width:${size}px;height:${size}px;background:#fff url('${ic.slice(4)}') center/cover"></span>`;
+  if (ic.startsWith('b:')) { const b = ACCT_BRANDS.find(x => x.k === ic.slice(2)); if (b) return brandBadge(b, size); }
+  const e = ic.startsWith('e:') ? ic.slice(2) : (TYPE_EMOJI[a && a.type] || '👛');
+  return `<span class="acct-badge emoji" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .55)}px">${e}</span>`;
+}
+
+// === 帳戶管理：依類型分組列出，點一下編輯 ===
+const ACCT_GROUPS = [['cash', '現金'], ['bank', '銀行帳戶'], ['epay', '電子支付'], ['card', '信用卡']];
+function renderAccountEditor(sel) {
+  ensureAccounts();
+  const el = $(sel);
+  if (!el) return;
+  el.innerHTML = ACCT_GROUPS.map(([k, label]) => {
+    const list = state.accounts.filter(a => (a.type || 'cash') === k || (k === 'cash' && a.type === 'general'));
+    if (!list.length) return '';
+    return `<div class="acct-group-title">${label}</div>` + list.map(a => {
+      const b = accountBalance(a);
+      const val = a.type === 'card' ? (b < 0 ? `未繳 $${fmt(-b)}` : '已繳清') : (b < 0 ? '-$' : '$') + fmt(b);
+      return `<div class="acct-row" data-edit="${a.id}">${acctIconHtml(a, 36)}<span class="acct-nm">${escapeHtml(a.name)}</span><span class="acct-val muted">${state.hideBalance ? '✱✱✱' : val}</span><span class="acct-pen">✎</span></div>`;
+    }).join('');
+  }).join('') + `<button class="acct-more" data-add-acct>＋ 新增帳戶</button>`;
+  el.querySelectorAll('[data-edit]').forEach(r => { r.onclick = () => openAcctForm(state.accounts.find(a => a.id === r.dataset.edit), sel); });
+  el.querySelector('[data-add-acct]').onclick = () => openAcctForm(null, sel);
+}
+let acctForm = null;
+function openAcctForm(a, backSel) {
+  acctForm = a ? { id: a.id, name: a.name, type: a.type === 'general' ? 'cash' : (a.type || 'cash'), opening: Number(a.opening) || 0, icon: a.icon || '', backSel }
+               : { id: null, name: '', type: 'bank', opening: 0, icon: '', backSel };
+  $('#afTitle').textContent = a ? '編輯帳戶' : '新增帳戶';
+  $('#afName').value = acctForm.name;
+  $('#afOpen').value = acctForm.opening ? Math.abs(acctForm.opening) : '';
+  $('#btnAfDelete').hidden = !a || state.accounts.length <= 1;
+  renderAcctForm();
+  document.body.appendChild($('#dlgAcctForm'));  // 放到最上層，蓋在帳戶管理上面
+  openDialog('dlgAcctForm');
+}
+function renderAcctForm() {
+  const preview = { ...acctForm, icon: acctForm.icon || guessAcctIcon($('#afName').value) };
+  $('#afIcon').innerHTML = acctIconHtml(preview, 64);
+  $$('#afType button').forEach(b => b.classList.toggle('active', b.dataset.t === acctForm.type));
+  $('#afOpenLbl').textContent = acctForm.type === 'card' ? '目前未繳金額' : '目前餘額（初始金額）';
+}
+function saveAcctForm() {
+  const name = $('#afName').value.trim();
+  if (!name) { toast('請輸入名稱'); return; }
+  const v = Math.abs(parseFloat($('#afOpen').value) || 0);
+  const data = { name, type: acctForm.type, opening: acctForm.type === 'card' ? -v : v, icon: acctForm.icon || guessAcctIcon(name) };
+  ensureAccounts();
+  if (acctForm.id) Object.assign(state.accounts.find(a => a.id === acctForm.id), data);
+  else {
+    if (state.accounts.length >= 20) { toast('最多 20 個帳戶'); return; }
+    state.accounts.push({ id: 'a' + uid(), ...data });
+  }
+  saveData();
+  closeDialog('dlgAcctForm');
+  toast(acctForm.id ? '已更新' : '已新增帳戶');
+  afterAcctChange();
+}
+function deleteAcctForm() {
+  const a = state.accounts.find(x => x.id === acctForm.id);
+  if (!a) return;
+  const used = state.transactions.filter(t => t.account === a.id).length;
+  if (!confirm(used ? `刪除「${a.name}」？那 ${used} 筆記錄會保留，只是變成沒有付款方式。` : `刪除「${a.name}」？`)) return;
+  state.transactions.forEach(t => { if (t.account === a.id) delete t.account; });
+  state.accounts = state.accounts.filter(x => x.id !== a.id);
+  saveData();
+  closeDialog('dlgAcctForm');
+  afterAcctChange();
+}
+function afterAcctChange() {
+  if (acctForm && acctForm.backSel) renderAccountEditor(acctForm.backSel);
+  if ($('#acctEdit')) renderAccountEditor('#acctEdit');
+  if (currentView === 'accounts') renderAccountsView();
+  if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips();
+}
+function openIconPicker() {
+  const sec = (title, items) => `<div class="icon-sec">${title}</div><div class="icon-grid">${items}</div>`;
+  const brands = (g) => ACCT_BRANDS.filter(b => b.g === g).map(b => `<button data-ic="b:${b.k}">${brandBadge(b, 46)}</button>`).join('');
+  $('#iconPickBody').innerHTML =
+    sec('一般', ACCT_EMOJI.map(e => `<button data-ic="e:${e}">${acctIconHtml({ icon: 'e:' + e }, 46)}</button>`).join('')) +
+    sec('銀行', brands('bank')) + sec('電子支付', brands('epay')) + sec('卡片', brands('card')) +
+    `<label class="icon-upload">📷 上傳自己的圖片<input type="file" accept="image/*" id="iconUpload" hidden /></label>`;
+  $$('#iconPickBody [data-ic]').forEach(b => { b.onclick = () => { acctForm.icon = b.dataset.ic; closeDialog('dlgIconPick'); renderAcctForm(); }; });
+  $('#iconUpload').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      // 縮成 96×96，存進帳戶設定（很小，不會撐爆雲端）
+      const c = document.createElement('canvas'); c.width = c.height = 96;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 96, 96);
+      acctForm.icon = 'img:' + c.toDataURL('image/jpeg', .85);
+      URL.revokeObjectURL(img.src);
+      closeDialog('dlgIconPick'); renderAcctForm();
+    };
+    img.src = URL.createObjectURL(f);
+  };
+  document.body.appendChild($('#dlgIconPick'));
+  openDialog('dlgIconPick');
 }
