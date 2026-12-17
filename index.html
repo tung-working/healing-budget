@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=25" />
+<link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body>
 
@@ -83,14 +83,6 @@
         <div id="homeLoans"></div>
       </div>
 
-      <div class="card" data-home="quick">
-        <div class="quick-grid">
-          <button class="quick-btn income" data-quick="income"><span class="ico">＋</span><span class="lbl">收入</span></button>
-          <button class="quick-btn expense" data-quick="expense"><span class="ico">－</span><span class="lbl">支出</span></button>
-          <button class="quick-btn transfer" data-quick="transfer"><span class="ico">⇄</span><span class="lbl">轉帳</span></button>
-          <button class="quick-btn budget" data-quick="budget"><span class="ico">◐</span><span class="lbl">預算</span></button>
-        </div>
-      </div>
 
       <div class="card" data-home="recent">
         <div class="card-head">
@@ -115,11 +107,16 @@
       <button class="month-bar-label" id="btnCalMonthPicker">—</button>
       <button class="month-bar-arrow" id="btnCalNext" aria-label="下個月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 L15 12 L9 18"/></svg></button>
     </div>
+    <div class="pane-switch" id="calSwitch"><button data-p="rec" class="active">記錄</button><button data-p="rep">報表</button></div>
     <div id="calRecPane">
     <div class="cal-card">
       <div class="cal-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
       <div class="cal-grid" id="calGrid"></div>
       <div class="cal-sum" id="calSum"></div>
+    </div>
+    <div class="cal-add">
+      <button class="cal-add-btn expense" data-cal-add="expense"><span>－</span>支出</button>
+      <button class="cal-add-btn income" data-cal-add="income"><span>＋</span>收入</button>
     </div>
     <div class="cal-day-detail">
       <div class="cal-day-head"><span id="calDayLabel">—</span><span class="total" id="calDayTotal">$0</span></div>
@@ -127,6 +124,8 @@
     </div>
     </div>
     <div id="calRepPane" hidden>
+    <div class="card bs-card" id="bsCard"></div>
+    <div class="card bs-card" id="catStatCard"></div>
     <div class="report-range" id="reportRange">—</div>
     <div class="report-stats-3">
       <div class="report-stat income"><div class="lbl">總收入</div><div class="val">$<span id="rIncome">0</span></div></div>
@@ -148,7 +147,6 @@
       <div class="bar-chart" id="barChart"></div>
     </div>
     </div>
-    <div class="pane-switch" id="calSwitch"><button data-p="rec" class="active">記錄</button><button data-p="rep">報表</button></div>
   </div>
 
   <!-- ============== 共同帳本 ============== -->
@@ -180,8 +178,8 @@
       <span class="month-bar-label" id="bgMonthLbl">—</span>
       <button class="month-bar-arrow" id="btnBgNext" aria-label="下個月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 L15 12 L9 18"/></svg></button>
     </div>
-    <div id="budgetRoot"></div>
     <div class="pane-switch" id="bgSwitch"><button data-p="budget" class="active">預算</button><button data-p="goal">存錢計畫</button></div>
+    <div id="budgetRoot"></div>
   </div>
 
   <!-- ============== 我的頁 ============== -->
@@ -869,8 +867,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=25"></script>
-<script type="module" src="cloud.js?v=25"></script>
+<script src="app.js?v=26"></script>
+<script type="module" src="cloud.js?v=26"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

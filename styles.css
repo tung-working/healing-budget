@@ -784,3 +784,52 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .af-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
 .af-two .form-row select { flex: 1; border: none; background: transparent; font-size: 15px; outline: none; color: var(--ink); }
 .due-soon { font-style: normal; color: var(--exp); font-weight: 700; }
+
+.cal-add { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 14px 14px; }
+.cal-add-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 0; border-radius: 16px; font-size: 16px; font-weight: 700; letter-spacing: .1em; box-shadow: var(--sh); }
+.cal-add-btn span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 16px; letter-spacing: 0; }
+.cal-add-btn.expense { background: var(--exp-soft); color: var(--exp); } .cal-add-btn.expense span { background: var(--exp); }
+.cal-add-btn.income { background: var(--inc-soft); color: var(--inc); } .cal-add-btn.income span { background: var(--inc); }
+.cal-add-btn:active { filter: brightness(.96); }
+
+/* 記錄/報表切換改放月份下面，不再浮動（避免蓋住支出/收入按鈕） */
+.pane-switch { position: static; transform: none; width: max-content; margin: -4px auto 12px; box-shadow: 0 2px 8px rgba(47,58,72,.1); }
+.view[data-view="calendar"], .view[data-view="budget"] { padding-bottom: 0; }
+
+/* 資產負債表 */
+.bs-card { margin: 0 14px 12px; }
+.bs-card .card-head { display: flex; justify-content: space-between; align-items: baseline; }
+.bs-card .card-head small { font-size: 12px; color: var(--ink-mute); }
+.bs-net { text-align: center; padding: 6px 0 12px; }
+.bs-net small { font-size: 12.5px; color: var(--ink-mute); }
+.bs-net b { display: block; font-family: var(--font-round); font-size: 28px; color: var(--blue-deep); margin: 2px 0 8px; }
+.bs-net.neg b { color: var(--exp); }
+.bs-split { height: 10px; border-radius: 99px; background: var(--exp-soft); overflow: hidden; }
+.bs-split i { display: block; height: 100%; background: var(--inc); opacity: .75; border-radius: 99px; }
+.bs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bs-col { min-width: 0; }
+.bs-h { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 10px; border-radius: 12px; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.bs-h b { font-family: var(--font-round); font-size: 14.5px; }
+.bs-h.inc { background: var(--inc-soft); color: var(--inc); } .bs-h.exp { background: var(--exp-soft); color: var(--exp); }
+.bs-row { display: flex; align-items: center; gap: 6px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.bs-row span:not(.acct-badge) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.bs-row b { font-family: var(--font-round); font-size: 13px; }
+.bs-empty { font-size: 12.5px; color: var(--ink-mute); text-align: center; padding: 12px 0; }
+
+/* 分類統計 */
+.cs-seg { margin: 0 !important; width: 130px; padding: 3px; }
+.cs-seg button { padding: 5px 8px; font-size: 13px; }
+#catStatCard .card-head { align-items: center; }
+.cs-total { font-size: 13px; color: var(--ink-mute); margin: 2px 0 6px; }
+.cs-total b { font-family: var(--font-round); font-size: 16px; margin-left: 4px; }
+.cs-total .exp { color: var(--exp); } .cs-total .inc { color: var(--inc); }
+.cs-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.cs-mid { flex: 1; min-width: 0; }
+.cs-line { display: flex; align-items: baseline; gap: 6px; font-size: 14px; }
+.cs-line small { color: var(--ink-mute); font-size: 11.5px; }
+.cs-line em { font-style: normal; font-size: 11px; color: var(--ink-mute); background: var(--hover); padding: 1px 6px; border-radius: 99px; }
+.cs-line em.over { color: var(--exp); background: var(--exp-soft); }
+.cs-line span { margin-left: auto; font-family: var(--font-round); font-weight: 700; }
+.cs-row .bar { margin: 5px 0 0; height: 7px; }
+.cs-row.expense .bar i { background: var(--exp); opacity: .75; } .cs-row.income .bar i { background: var(--inc); opacity: .75; }
+.cs-items { margin: 4px 0 8px; background: var(--hover); border-radius: 12px; }

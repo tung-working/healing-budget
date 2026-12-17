@@ -48,6 +48,7 @@ const DEFAULT_DATA = {
 // === 狀態 ===
 let state = loadData();
 let currentView = 'home';
+const START_VIEW = 'calendar';  // 開 App 先到月曆
 let currentWallet = 'all';   // 'all' | wallet id
 let currentMonth = todayISO().slice(0, 7);
 let currentDay = todayISO();
@@ -257,7 +258,7 @@ async function joinLoanById(id) {
     if (status === 'full') { toast('這筆借貸已經有人加入了'); return; }
     if (status === 'own') toast('這是你自己建立的借貸');
     else if (status === 'ok') toast('已加入，借貸會出現在首頁');
-    switchView('home');
+    switchView(START_VIEW);
     // 對方自己原本也記過這筆 → 問要不要合併
     const myDir = flipDir(data.direction);
     const cands = status === 'ok' ? (state.loans || []).filter(l => l.direction === myDir) : [];
@@ -723,7 +724,7 @@ function renderHome() {
   if (recent.length === 0) {
     list.innerHTML = `<div class="empty">
       <p>還沒有記錄</p>
-      <small>按上面「支出」或「收入」記第一筆</small>
+      <small>到「月曆」按「支出」或「收入」記第一筆</small>
     </div>`;
   } else {
     list.innerHTML = recent.map(t => txItemHtml(t)).join('');
@@ -946,6 +947,8 @@ function renderReports() {
 
   // === Donut: 支出分類比例 ===
   renderDonut(monthTx.filter(t => t.type === 'expense' && !isTransfer(t)));
+  renderBalanceSheet();
+  renderCatStats(monthTx);
 
   // === Bar chart: 過去 6 個月支出趨勢 ===
   renderBarChart();
@@ -1228,13 +1231,13 @@ function openDialog(id) { $('#' + id).classList.add('show'); }
 function closeDialog(id) { $('#' + id).classList.remove('show'); }
 
 // === 新增/編輯 紀錄 ===
-function openEntryDialog(tx = null, type = 'expense') {
+function openEntryDialog(tx = null, type = 'expense', date = null) {
   editingId = tx ? tx.id : null;
   entryType = tx ? tx.type : type;
   selectedTag = tx ? tx.tag : (tagsFor(entryType)[0] || '其他');
   entryWallet = tx ? tx.wallet : (state.wallets.some(w => w.id === currentWallet) ? currentWallet : (state.wallets[0]?.id || 'w1'));
   entryAccount = tx ? (tx.account || '') : defaultAccount();
-  entryDate = tx ? tx.date : todayISO();
+  entryDate = tx ? tx.date : (date || todayISO());
   calcExpr = tx ? String(tx.amount) : '';
   calcVisible = false;
 
@@ -1838,7 +1841,7 @@ function importJSON() {
       saveData();
       currentMonth = todayISO().slice(0, 7);
       currentDay = todayISO();
-      switchView('home');
+      switchView(START_VIEW);
       toast(`還原完成 ✓ 共 ${count} 筆`);
     } catch (err) {
       alert('❌ 還原失敗：檔案損壞或格式不對');
@@ -1870,7 +1873,7 @@ function clearAll() {
   saveData();
   currentMonth = todayISO().slice(0, 7);
   currentDay = todayISO();
-  switchView('home');
+  switchView(START_VIEW);
   toast('已清除');
 }
 
@@ -1897,6 +1900,8 @@ function bindEvents() {
   };
   $('#monthCardClickable').onclick = openMonthPicker;
   $('#goAllRecords').onclick = () => switchView('calendar');
+  // 月曆下方：記到目前選的那一天
+  $$('[data-cal-add]').forEach(b => { b.onclick = () => openEntryDialog(null, b.dataset.calAdd, currentDay); });
   $$('.quick-btn').forEach(b => {
     b.onclick = () => {
       const k = b.dataset.quick;
@@ -2061,7 +2066,7 @@ if (localStorage.getItem(MODE_KEY) === 'cloud') {
   const cached = last && localStorage.getItem('hb-cloud-' + last);
   if (cached) { try { state = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...JSON.parse(cached) }; } catch {} }
 }
-switchView('home');
+switchView(START_VIEW);
 setTimeout(() => { if (!window.Cloud && localStorage.getItem(MODE_KEY) !== 'local' && !cloudUser) showAuth(); }, 6000);
 
 // ============================================
@@ -2127,7 +2132,7 @@ function bindAuthEvents() {
     hideAuth();
     state = loadData();
     if (window.__migrateWalletNames(state)) saveData();
-    switchView('home');
+    switchView(START_VIEW);
     applyPendingMigrate();
   };
 }
@@ -2183,7 +2188,7 @@ window.App = {
       if (localStorage.getItem(MODE_KEY) === 'local') { state = loadData(); window.__migrateWalletNames(state); rerender(); return; }
       state = loadData();
       localStorage.removeItem(MODE_KEY);
-      switchView('home');
+      switchView(START_VIEW);
       showAuth();
     }
   },
@@ -3162,7 +3167,7 @@ function applyPendingMigrate() {
   saveData();
   localStorage.removeItem('hb-pending-migrate');
   currentWallet = 'all';
-  switchView('home');
+  switchView(START_VIEW);
   alert(`搬家完成！\n\n記錄：${nTx} 筆${nLoan ? `\n借貸：${nLoan} 筆` : ''}${cloudUser ? '\n\n已存到你的帳號，換手機登入也看得到。' : ''}\n\n舊網址的資料還在，不會刪除。`);
 }
 
@@ -3379,4 +3384,63 @@ function cardSub(a, bal, hide) {
     parts.push(bal < 0 && dd <= 5 ? `<em class="due-soon">${dd === 0 ? '今天' : dd + ' 天後'}要繳</em>` : `每月 ${a.dueDay} 號繳`);
   }
   return parts.length ? parts.join('・') : '信用卡';
+}
+
+// === 資產負債表（現在這一刻）===
+function renderBalanceSheet() {
+  const el = $('#bsCard'); if (!el) return;
+  ensureAccounts();
+  const hide = state.hideBalance;
+  const money = (v) => hide ? '✱✱✱' : '$' + fmt(Math.abs(v));
+  const assets = [], debts = [];
+  state.accounts.forEach(a => {
+    const b = round2(accountBalance(a));
+    if (b > 0) assets.push({ ico: acctIconHtml(a, 26), name: a.name, amt: b });
+    else if (b < 0) debts.push({ ico: acctIconHtml(a, 26), name: a.name, amt: -b });
+  });
+  allLoans().filter(l => !loanIsClosed(l)).forEach(l => {
+    const r = loanRemaining(l);
+    const row = { ico: `<span class="acct-badge emoji" style="width:26px;height:26px;font-size:15px">${l.direction === 'lend' ? '🤝' : '🙏'}</span>`, name: l.direction === 'lend' ? (l.counterparty || '朋友') + ' 欠我' : '欠 ' + (l.counterparty || '朋友'), amt: r };
+    (l.direction === 'lend' ? assets : debts).push(row);
+  });
+  const A = assets.reduce((s, x) => s + x.amt, 0), D = debts.reduce((s, x) => s + x.amt, 0), N = A - D;
+  const list = (rows, empty) => rows.length ? rows.sort((x, y) => y.amt - x.amt).map(r => `<div class="bs-row">${r.ico}<span>${escapeHtml(r.name)}</span><b>${money(r.amt)}</b></div>`).join('') : `<div class="bs-empty">${empty}</div>`;
+  el.innerHTML = `
+    <div class="card-head"><div class="card-title">資產負債表</div><small class="muted">現在這一刻</small></div>
+    <div class="bs-net ${N < 0 ? 'neg' : ''}"><small>淨資產（資產 − 負債）</small><b>${N < 0 && !hide ? '-' : ''}${money(N)}</b>
+      <div class="bs-split"><i style="width:${A + D ? Math.round(A / (A + D) * 100) : 50}%"></i></div></div>
+    <div class="bs-cols">
+      <div class="bs-col"><div class="bs-h inc"><span>資產</span><b>${money(A)}</b></div>${list(assets, '還沒有資產')}</div>
+      <div class="bs-col"><div class="bs-h exp"><span>負債</span><b>${money(D)}</b></div>${list(debts, '沒有負債 👍')}</div>
+    </div>`;
+}
+
+// === 分類統計：這個月每個分類花多少（點開看明細）===
+let catStatType = 'expense', catStatOpen = null;
+function renderCatStats(monthTx) {
+  const el = $('#catStatCard'); if (!el) return;
+  const list = monthTx.filter(t => t.type === catStatType && !isTransfer(t));
+  const total = list.reduce((s, t) => s + statAmt(t), 0);
+  const g = {};
+  list.forEach(t => { (g[t.tag] = g[t.tag] || { amt: 0, items: [] }); g[t.tag].amt += statAmt(t); g[t.tag].items.push(t); });
+  const rows = Object.entries(g).sort((a, b) => b[1].amt - a[1].amt);
+  const max = rows.length ? rows[0][1].amt : 1;
+  const cb = state.catBudgets || {};
+  el.innerHTML = `
+    <div class="card-head"><div class="card-title">分類統計</div>
+      <div class="seg cs-seg"><button data-t="expense" class="${catStatType === 'expense' ? 'active' : ''}">支出</button><button data-t="income" class="${catStatType === 'income' ? 'active' : ''}">收入</button></div></div>
+    <div class="cs-total">本月${catStatType === 'expense' ? '支出' : '收入'}合計 <b class="${catStatType === 'expense' ? 'exp' : 'inc'}">$${fmt(total)}</b></div>
+    ${rows.length ? rows.map(([tag, v]) => {
+      const pct = total ? Math.round(v.amt / total * 100) : 0;
+      const bud = catStatType === 'expense' && cb[tag] ? `<em class="${v.amt > cb[tag] ? 'over' : ''}">預算 $${fmt(cb[tag])}</em>` : '';
+      const open = catStatOpen === tag;
+      return `<div class="cs-row ${catStatType}" data-cs="${escapeHtml(tag)}">
+        <span class="cb-ico">${iconHtml(tag)}</span>
+        <div class="cs-mid"><div class="cs-line"><b>${escapeHtml(tag)}</b><small>${v.items.length} 筆・${pct}%</small>${bud}<span>$${fmt(v.amt)}</span></div>
+        <div class="bar"><i style="width:${Math.max(3, Math.round(v.amt / max * 100))}%"></i></div></div>
+      </div>${open ? `<div class="tx-card cs-items">${v.items.sort((a, b) => b.date.localeCompare(a.date)).map(t => txItemHtml(t)).join('')}</div>` : ''}`;
+    }).join('') : `<div class="bs-empty">這個月還沒有${catStatType === 'expense' ? '支出' : '收入'}</div>`}`;
+  el.querySelectorAll('.cs-seg button').forEach(b => { b.onclick = () => { catStatType = b.dataset.t; catStatOpen = null; renderCatStats(monthTx); }; });
+  el.querySelectorAll('[data-cs]').forEach(r => { r.onclick = () => { catStatOpen = catStatOpen === r.dataset.cs ? null : r.dataset.cs; renderCatStats(monthTx); }; });
+  el.querySelectorAll('.cs-items .tx-item').forEach(it => { it.onclick = () => { const tx = state.transactions.find(t => t.id === it.dataset.id); if (tx) openEntryDialog(tx); }; });
 }
