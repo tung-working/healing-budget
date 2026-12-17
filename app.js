@@ -1361,7 +1361,7 @@ function openEntryDialog(tx = null, type = 'expense', date = null) {
   editingId = tx ? tx.id : null;
   entryType = tx ? tx.type : type;
   selectedTag = tx ? tx.tag : (tagsFor(entryType)[0] || '其他');
-  entryWallet = tx ? (tx.wallet || '') : (state.wallets.some(w => w.id === currentWallet) ? currentWallet : '');   // 在「全部」記帳＝預設不指定錢包
+  entryWallet = tx ? (tx.wallet || '') : '';   // 新增時不預選錢包，沒選＝不指定
   entryAccount = tx ? (tx.account || '') : defaultAccount();
   entryDate = tx ? tx.date : (date || todayISO());
   entryReimb = !!(tx && tx.reimb);
@@ -1432,14 +1432,9 @@ function renderEntryWalletChips() {
     const c = document.createElement('button');
     c.className = 'wallet-chip' + (entryWallet === w.id ? ' active' : '');
     c.textContent = w.name;
-    c.onclick = () => { entryWallet = w.id; renderEntryWalletChips(); };
+    c.onclick = () => { entryWallet = entryWallet === w.id ? '' : w.id; renderEntryWalletChips(); };   // 再點一次取消
     wrap.appendChild(c);
   });
-  const none = document.createElement('button');
-  none.className = 'wallet-chip' + (!entryWallet ? ' active' : '');
-  none.textContent = '不指定';
-  none.onclick = () => { entryWallet = ''; renderEntryWalletChips(); };
-  wrap.appendChild(none);
 }
 
 function renderEntryDate() {

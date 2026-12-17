@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=63" />
+<link rel="stylesheet" href="styles.css?v=64" />
 </head>
 <body>
 
@@ -270,7 +270,7 @@
       <div class="cat-section">
         <div class="cat-grid" id="tagGrid"></div>
       </div>
-      <div class="form-label" id="entryWalletLabel">錢包</div>
+      <div class="form-label" id="entryWalletLabel">錢包（可不選）</div>
       <div class="wallet-chips" id="entryWalletChips"></div>
       <div class="form-label" id="entryAcctLabel">付款方式</div>
       <div class="wallet-chips" id="entryAcctChips"></div>
@@ -1053,8 +1053,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=63"></script>
-<script type="module" src="cloud.js?v=63"></script>
+<script src="app.js?v=64"></script>
+<script type="module" src="cloud.js?v=64"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
