@@ -647,7 +647,7 @@ function txAll() {
 // === 首頁 render
 // ============================================
 const HOME_PARTS = [
-  { k: 'wallets', name: '錢包快捷鈕' }, { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
+  { k: 'wallets', name: '錢包快捷鈕' }, { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'cards', name: '信用卡繳款' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
 { k: 'recent', name: '最近交易' },
 ];
 function applyHomeParts() {
@@ -671,6 +671,45 @@ function renderHomeToggles() {
       applyHomeParts();
     };
   });
+}
+// 首頁：信用卡 未繳／繳款日倒數／本月刷卡／分期未入帳
+function cardDueInfo(day) {
+  if (!day) return null;
+  const t = new Date(todayISO() + 'T00:00:00');
+  const at = (y, m) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
+  let d = at(t.getFullYear(), t.getMonth());
+  if (d < t) d = at(t.getFullYear(), t.getMonth() + 1);
+  const left = Math.round((d - t) / 86400000);
+  return { md: `${d.getMonth() + 1}/${d.getDate()}`, left };
+}
+function renderHomeCards() {
+  const card = $('#homeCardsCard'), el = $('#homeCards');
+  if (!card) return;
+  const cards = (state.accounts || []).filter(a => a.type === 'card');
+  if (!cards.length || (state.homeHidden || []).includes('cards')) { card.hidden = true; return; }
+  card.hidden = false;
+  const ym = todayISO().slice(0, 7), today = todayISO(), hide = state.hideBalance;
+  const m = (v) => hide ? '✱✱✱' : '$' + fmt(v);
+  const rows = cards.map(a => {
+    const unpaid = round2(Math.max(0, -accountBalance(a)));
+    const spent = round2(state.transactions.filter(t => t.account === a.id && t.type === 'expense' && !isTransfer(t) && t.date.startsWith(ym) && t.date <= today).reduce((x, t) => x + t.amount, 0));
+    const pend = round2(accountPending(a));
+    const due = cardDueInfo(Number(a.dueDay) || 0);
+    return { a, unpaid, spent, pend, due };
+  }).sort((x, y) => (x.unpaid ? 0 : 1) - (y.unpaid ? 0 : 1) || ((x.due ? x.due.left : 99) - (y.due ? y.due.left : 99)));
+  el.innerHTML = rows.map(({ a, unpaid, spent, pend, due }) => {
+    const urgent = due && unpaid > 0 && due.left <= 5;
+    const dueTxt = due ? (due.left === 0 ? '今日繳款' : `${due.md} 繳款・剩 ${due.left} 天`) : '未設定繳款日';
+    return `<div class="hc-row" data-hc="${a.id}">
+      ${acctIconHtml(a, 34)}
+      <div class="hc-main"><div class="hc-nm">${escapeHtml(a.name)}</div>
+        <div class="hc-sub"><span class="${urgent ? 'hc-urgent' : ''}">${unpaid > 0 ? dueTxt : '已繳清'}</span><span>本月刷卡 ${m(spent)}</span>${pend ? `<span>分期未入帳 ${m(pend)}</span>` : ''}</div></div>
+      <div class="hc-right"><div class="hc-amt ${unpaid ? 'exp' : ''}">${unpaid ? m(unpaid) : '—'}</div>${unpaid ? `<button class="pay-card" data-hpay="${a.id}">繳卡費</button>` : ''}</div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('[data-hpay]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); const a = state.accounts.find(x => x.id === b.dataset.hpay); openTransferDialog({ to: a.id, amount: round2(-accountBalance(a)) }); }; });
+  el.querySelectorAll('[data-hc]').forEach(r => { r.onclick = () => { acctViewSel = r.dataset.hc; switchView('accounts'); }; });
+  $('#btnHomeCardsAll').onclick = () => switchView('accounts');
 }
 function renderHomeBooks() {
   const card = $('#homeBooksCard'); if (!card) return;
@@ -697,6 +736,7 @@ function renderHomeBooks() {
 }
 function renderHome() {
   applyHomeParts();
+  renderHomeCards();
   renderHomeLoans();
   renderHomeBooks();
   // 錢包 chips
@@ -4032,7 +4072,7 @@ function renderCardStats() {
       <div class="cs-mid">
         <div class="cs-line"><b>${escapeHtml(a.name)}</b><small>${list.length} 筆</small><span class="exp">${money(spent)}</span></div>
         ${a.limit ? `<div class="bar"><i style="width:${Math.max(2, pct)}%"></i></div>` : ''}
-        <div class="cd-sub"><span>還沒繳 ${money(unpaid)}</span>${a.limit ? `<span>額度用了 ${pct}%</span>` : ''}${a.dueDay ? `<span>每月 ${a.dueDay} 號繳</span>` : ''}</div>
+        <div class="cd-sub"><span>未繳 ${money(unpaid)}</span>${a.limit ? `<span>額度用了 ${pct}%</span>` : ''}${a.dueDay ? `<span>每月 ${a.dueDay} 號繳</span>` : ''}</div>
       </div>
     </div>${open ? (list.length ? `<div class="tx-card cs-items">${list.sort((p, q) => q.date.localeCompare(p.date)).map(t => txItemHtml(t)).join('')}</div>` : `<div class="bs-empty">${m} 月還沒刷這張</div>`) : ''}`;
   }).join('');

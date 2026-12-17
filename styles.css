@@ -961,3 +961,13 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .mb-nm small:empty { display: none; }
 .mb-arrow { color: var(--ink-mute); font-size: 22px; }
 .bs-empty small { color: var(--ink-mute); font-size: 12px; }
+
+.hc-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.hc-row:first-child { border-top: none; }
+.hc-main { flex: 1; min-width: 0; }
+.hc-nm { font-weight: 700; font-size: 15px; }
+.hc-sub { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+.hc-urgent { color: var(--exp); font-weight: 700; }
+.hc-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.hc-amt { font-weight: 800; font-size: 15.5px; color: var(--ink-soft); }
+.hc-amt.exp { color: var(--exp); }
