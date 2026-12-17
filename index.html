@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=34" />
+<link rel="stylesheet" href="styles.css?v=35" />
 </head>
 <body>
 
@@ -381,12 +381,15 @@
   <div class="dialog">
     <div class="dialog-head">
       <button class="dialog-close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="title">分類預算</div>
+      <div class="title">預算</div>
       <button class="dialog-close" id="btnCbDelete" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/></svg></button>
     </div>
     <div class="dialog-body">
-      <div class="form-label">哪個分類</div>
+      <div class="form-label">錢包</div>
+      <div class="wallet-chips" id="cbWallets"></div>
+      <div class="form-label">分類</div>
       <div class="wallet-chips" id="cbTags"></div>
+      <div class="form-row"><div class="lead">＋</div><input id="cbNewTag" type="text" maxlength="6" placeholder="或自己打一個，例如：化妝品" /></div>
       <div class="form-label">每月上限</div>
       <div class="form-row"><div class="lead">$</div><input id="cbAmount" type="number" inputmode="decimal" placeholder="例如：6000" /></div>
       <button class="btn-primary" id="btnCbSave">儲存</button>
@@ -882,8 +885,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=34"></script>
-<script type="module" src="cloud.js?v=34"></script>
+<script src="app.js?v=35"></script>
+<script type="module" src="cloud.js?v=35"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

@@ -1600,22 +1600,12 @@ function renderBudget() {
   const spent = exp.reduce((a, t) => a + statAmt(t), 0);
   const cats = Object.keys(cb).filter(k => cb[k] > 0);
   const wSum = state.wallets.reduce((s2, w) => s2 + walletBudget(w), 0);
-  const walletCard = `<div class="card" style="margin:0 16px 12px"><div class="card-head"><div class="card-title">錢包預算</div><small class="muted">每月一開始就有這些錢可以花</small></div>
-    ${state.wallets.map(w => {
-      const B = walletBudget(w), left = walletBalance(w, currentMonth), used = walletSpent(w, currentMonth);
-      const pct = B ? Math.min(100, Math.round(used / B * 100)) : 0;
-      return `<div class="cb-row ${B && left < 0 ? 'over' : pct >= 80 ? 'warn' : ''}" data-wb="${w.id}">
-        <span class="cb-ico">👛</span>
-        <div class="cb-mid"><div class="cb-line"><b>${escapeHtml(w.name)}</b><span>${B ? (left < 0 ? '超支 ' + money(-left) : '剩 ' + money(left)) : '點這裡設預算'}</span></div>
-        ${B ? `<div class="bar"><i style="width:${pct}%"></i></div><small>已花 ${money(used)} / ${money(B)}</small>` : `<small>本月花 ${money(used)}</small>`}</div>
-      </div>`;
-    }).join('')}</div>`;
   if (!state.monthlyBudget && !cats.length && !wSum) {
-    root.innerHTML = `<div class="bg-empty"><div class="big">🎯</div><p>還沒有設定預算</p><small style="display:block;margin:-8px 0 16px">建議先給每個錢包設每月預算</small></div>` + walletCard;
-    bindWalletBudgetRows();
+    root.innerHTML = `<div class="bg-empty"><div class="big">🎯</div><p>還沒有設定預算</p><button class="btn-primary" id="btnBgSet">立即設定</button></div>`;
+    $('#btnBgSet').onclick = openBudgetDialog;
     return;
   }
-  let html = walletCard;
+  let html = '';
   if (state.monthlyBudget || wSum) {
     const B = state.monthlyBudget || wSum, left = B - spent, pct = Math.min(100, Math.round(spent / B * 100));
     let perDay = '';
@@ -1633,19 +1623,29 @@ function renderBudget() {
   } else {
     html += `<button class="acct-more" id="bgTotal" style="margin:0 16px 12px;width:calc(100% - 32px)">＋ 設定本月總預算</button>`;
   }
-  html += `<div class="card" style="margin:0 16px 12px"><div class="card-head"><div class="card-title">分類預算</div></div>`;
-  html += cats.length ? cats.map(tag => {
+  html += `<div class="card" style="margin:0 16px 12px"><div class="card-head"><div class="card-title">預算項目</div></div>`;
+  // 錢包預算也放在這裡，跟分類一起
+  const wRows = state.wallets.filter(w => walletBudget(w) > 0).map(w => {
+    const B = walletBudget(w), used = walletSpent(w, currentMonth), left = walletBalance(w, currentMonth);
+    const pct = Math.min(100, Math.round(used / B * 100));
+    return `<div class="cb-row ${left < 0 ? 'over' : pct >= 80 ? 'warn' : ''}" data-cb="w:${w.id}">
+      <span class="cb-ico">👛</span>
+      <div class="cb-mid"><div class="cb-line"><b>${escapeHtml(w.name)} <em class="cb-kind">錢包</em></b><span>${left < 0 ? '超支 ' + money(-left) : '剩 ' + money(left)}</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div><small>${money(used)} / ${money(B)}</small></div>
+    </div>`;
+  }).join('');
+  html += wRows;
+  html += (cats.length || wRows) ? cats.map(tag => {
     const used = exp.filter(t => t.tag === tag).reduce((a, t) => a + statAmt(t), 0), B = cb[tag], left = B - used;
     const pct = Math.min(100, Math.round(used / B * 100));
-    return `<div class="cb-row ${left < 0 ? 'over' : pct >= 80 ? 'warn' : ''}" data-cb="${escapeHtml(tag)}">
+    return `<div class="cb-row ${left < 0 ? 'over' : pct >= 80 ? 'warn' : ''}" data-cb="c:${escapeHtml(tag)}">
       <span class="cb-ico">${iconHtml(tag)}</span>
       <div class="cb-mid"><div class="cb-line"><b>${escapeHtml(tag)}</b><span>${left < 0 ? '超支 ' + money(-left) : '剩 ' + money(left)}</span></div>
       <div class="bar"><i style="width:${pct}%"></i></div><small>${money(used)} / ${money(B)}</small></div>
     </div>`;
-  }).join('') : `<div class="empty" style="padding:8px 0"><p>例如：餐飲每月 6,000、娛樂 2,000</p></div>`;
-  html += `<button class="acct-more" id="btnCbNew">＋ 分類預算</button></div>`;
+  }).join('') : `<div class="empty" style="padding:8px 0"><p>例如：日常生活錢包 20,000、化妝品 3,000、交通 2,000</p></div>`;
+  html += `<button class="acct-more" id="btnCbNew">＋ 新增預算</button></div>`;
   root.innerHTML = html;
-  bindWalletBudgetRows();
   $('#bgTotal').onclick = openBudgetDialog;
   $('#btnCbNew').onclick = () => openCatBudget(null);
   $$('#budgetRoot [data-cb]').forEach(r => { r.onclick = () => openCatBudget(r.dataset.cb); });
@@ -1667,14 +1667,22 @@ function saveWalletBudget() {
   state.walletBudgets = { ...(state.walletBudgets || {}), [wbEditing]: v };
   saveData(); closeDialog('dlgWalletBudget'); renderBudget(); toast(v ? '已設定' : '已取消這個錢包的預算');
 }
-let cbTag = null, cbEditing = null;
-function openCatBudget(tag) {
-  cbEditing = tag; cbTag = tag || state.tags.find(t => t !== '轉帳' && !(state.catBudgets || {})[t]) || state.tags[0];
-  $('#cbAmount').value = tag ? state.catBudgets[tag] : '';
-  $('#btnCbDelete').hidden = !tag;
+let cbSel = null, cbEditing = null;   // 'w:<錢包id>' 或 'c:<分類>'
+function cbAmountOf(key) {
+  if (!key) return 0;
+  return key.startsWith('w:') ? walletBudget({ id: key.slice(2) }) : Number((state.catBudgets || {})[key.slice(2)]) || 0;
+}
+function openCatBudget(key) {
+  cbEditing = key || null;
+  const freeTag = state.tags.find(t => t !== '轉帳' && !(state.catBudgets || {})[t]);
+  cbSel = key || (state.wallets.find(w => !walletBudget(w)) ? 'w:' + state.wallets.find(w => !walletBudget(w)).id : 'c:' + (freeTag || state.tags[0]));
+  $('#cbAmount').value = key ? cbAmountOf(key) : '';
+  $('#cbNewTag').value = '';
+  $('#btnCbDelete').hidden = !key;
   const draw = () => {
-    $('#cbTags').innerHTML = state.tags.filter(t => t !== '轉帳').map(t => `<button class="wallet-chip with-ico ${t === cbTag ? 'active' : ''}" data-t="${escapeHtml(t)}">${iconHtml(t)} ${escapeHtml(t)}</button>`).join('');
-    $$('#cbTags [data-t]').forEach(b => { b.onclick = () => { cbTag = b.dataset.t; draw(); }; });
+    $('#cbWallets').innerHTML = state.wallets.map(w => `<button class="wallet-chip ${cbSel === 'w:' + w.id ? 'active' : ''}" data-k="w:${w.id}">👛 ${escapeHtml(w.name)}</button>`).join('');
+    $('#cbTags').innerHTML = state.tags.filter(t => t !== '轉帳').map(t => `<button class="wallet-chip with-ico ${cbSel === 'c:' + t ? 'active' : ''}" data-k="c:${escapeHtml(t)}">${iconHtml(t)} ${escapeHtml(t)}</button>`).join('');
+    $$('#dlgCatBudget [data-k]').forEach(b => { b.onclick = () => { cbSel = b.dataset.k; $('#cbNewTag').value = ''; draw(); }; });
   };
   draw();
   openDialog('dlgCatBudget');
@@ -1682,14 +1690,20 @@ function openCatBudget(tag) {
 function saveCatBudget() {
   const v = Math.round(parseFloat($('#cbAmount').value) || 0);
   if (v <= 0) { toast('請輸入金額'); return; }
-  state.catBudgets = { ...(state.catBudgets || {}) };
-  if (cbEditing && cbEditing !== cbTag) delete state.catBudgets[cbEditing];
-  state.catBudgets[cbTag] = v;
+  // 自己打的新項目（例如：化妝品）→ 新增成支出分類
+  const nt = $('#cbNewTag').value.trim().slice(0, 6);
+  if (nt) { if (!state.tags.includes(nt)) state.tags.push(nt); cbSel = 'c:' + nt; }
+  if (cbEditing && cbEditing !== cbSel) clearBudgetKey(cbEditing);
+  if (cbSel.startsWith('w:')) state.walletBudgets = { ...(state.walletBudgets || {}), [cbSel.slice(2)]: v };
+  else state.catBudgets = { ...(state.catBudgets || {}), [cbSel.slice(2)]: v };
   saveData(); closeDialog('dlgCatBudget'); renderBudget();
 }
+function clearBudgetKey(key) {
+  if (key.startsWith('w:')) { state.walletBudgets = { ...(state.walletBudgets || {}) }; delete state.walletBudgets[key.slice(2)]; }
+  else { state.catBudgets = { ...(state.catBudgets || {}) }; delete state.catBudgets[key.slice(2)]; }
+}
 function deleteCatBudget() {
-  state.catBudgets = { ...(state.catBudgets || {}) };
-  delete state.catBudgets[cbEditing];
+  clearBudgetKey(cbEditing);
   saveData(); closeDialog('dlgCatBudget'); renderBudget();
 }
 const GOAL_EMOJI = ['🐷', '✈️', '🏠', '🚗', '💍', '🎓', '👶', '🩺', '📱', '🎁', '🏖️', '💰'];
