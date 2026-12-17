@@ -865,3 +865,6 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .card[data-home="today"] .today-cell { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 0 !important; }
 .card[data-home="today"] .today-cell .lbl { font-size: 12.5px; margin: 0; }
 .card[data-home="today"] .today-cell .val { font-size: 16px; margin: 0; }
+
+.st-amt { text-align: center; font-family: var(--font-round); font-size: 34px; font-weight: 700; color: var(--inc); margin: 4px 0 14px; }
+.st-accts { flex-wrap: wrap; margin-bottom: 16px; }

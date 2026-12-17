@@ -2109,6 +2109,7 @@ function bindEvents() {
 
   // 轉帳
   $('#btnSaveTransfer').onclick = saveTransfer;
+  $('#btnStSave').onclick = saveSettle;
   $('#btnAcctDone').onclick = () => {
     closeDialog('dlgAccounts'); if ($('#dlgEntry').classList.contains('show')) renderEntryWalletChips(); if (currentView === 'accounts') renderAccountsView(); };
   $$('#trKind button').forEach(b => { b.onclick = () => { trKind = b.dataset.k; fillTransferOptions(); }; });
@@ -2694,6 +2695,7 @@ function renderBookDetail(root, book) {
     root.querySelectorAll('[data-settle]').forEach(btn => {
       btn.onclick = async () => {
         const s = sugg[+btn.dataset.settle];
+        if (s.to === me || s.from === me) { openSettle(book, s, me); return; }
         if (!confirm(`確定 ${memberName(book, s.from)} 已經把 $${fmt2(s.amount)} 給 ${memberName(book, s.to)} 了嗎？\n\n確定後會記一筆還款，這筆就算結清。`)) return;
         await window.Cloud.saveItem(book.id, { id: uid(), kind: 'settle', from: s.from, to: s.to, amount: s.amount, date: todayISO(), createdAt: Date.now(), createdBy: cloudUser.uid });
         toast('已記錄還款');
@@ -2703,6 +2705,8 @@ function renderBookDetail(root, book) {
       el.onclick = async () => {
         if (!confirm('刪除這筆還款紀錄？')) return;
         await window.Cloud.deleteItem(book.id, el.dataset.settleItem);
+        const ti = state.transactions.findIndex(t => t.id === 'st_' + el.dataset.settleItem);
+        if (ti >= 0) { state.transactions.splice(ti, 1); saveData(); rerender(); }
         toast('已刪除');
       };
     });
@@ -2766,6 +2770,41 @@ function renderLinkWallet(wrapSel, pickSel, show, cur, onPick) {
     b.onclick = () => onPick(o.id);
     w.appendChild(b);
   });
+}
+// 分帳還款：我收到錢 → 錢進帳戶；我還錢 → 從帳戶扣。記成「轉帳」，不算收支、不動預算
+let stForm = null;
+function openSettle(book, s, me) {
+  const accts = ensureAccounts().filter(a => a.type !== 'card' || s.from === me);
+  const def = accts.find(a => a.type === 'cash') || accts[0];
+  stForm = { book, s, me, acct: def ? def.id : '' };
+  const inMe = s.to === me;
+  $('#stTitle').textContent = inMe ? `${memberName(book, s.from)} 還我錢` : `我還 ${memberName(book, s.to)} 錢`;
+  $('#stAmt').textContent = '$' + fmt2(s.amount);
+  $('#stAcctLbl').textContent = inMe ? '錢進到哪個帳戶' : '從哪個帳戶付';
+  const draw = () => {
+    $('#stAccts').innerHTML = accts.map(a => `<button class="wallet-chip with-ico ${a.id === stForm.acct ? 'active' : ''}" data-st="${a.id}">${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
+    $$('#stAccts [data-st]').forEach(b => { b.onclick = () => { stForm.acct = b.dataset.st; draw(); }; });
+  };
+  draw();
+  openDialog('dlgSettle');
+}
+async function saveSettle() {
+  if (!stForm) return;
+  const { book, s, me, acct } = stForm;
+  const id = uid();
+  await window.Cloud.saveItem(book.id, { id, kind: 'settle', from: s.from, to: s.to, amount: s.amount, date: todayISO(), createdAt: Date.now(), createdBy: cloudUser.uid });
+  if (acct) {
+    if (!state.tags.includes('轉帳')) state.tags.push('轉帳');
+    state.tagEmojis['轉帳'] = '⇄';
+    const inMe = s.to === me;
+    const other = memberName(book, inMe ? s.from : s.to);
+    state.transactions.push({ id: 'st_' + id, wallet: '', account: acct, type: inMe ? 'income' : 'expense', amount: s.amount, tag: '轉帳',
+      note: `${book.name}・${inMe ? other + ' 還我' : '還 ' + other}`.slice(0, 50), date: todayISO(), link: { book: book.id, settle: id } });
+    saveData(); rerender();
+  }
+  stForm = null;
+  closeDialog('dlgSettle');
+  toast('已記錄還款');
 }
 function syncLinkedTx(book, item, walletId, share, tag, title) {
   const id = 'bk_' + item.id;
