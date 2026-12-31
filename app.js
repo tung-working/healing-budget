@@ -3811,7 +3811,7 @@ let rfForm = null;
 function openReimbForm(id = null) {
   const t = id ? state.transactions.find(x => x.id === id) : null;
   const accts = ensureAccounts();
-  rfForm = { id, account: t ? t.account : ((accts.find(a => a.type === 'cash') || accts[0] || {}).id || '') };
+  rfForm = { id, account: t ? (t.account || '') : '' };   // 不預選；沒選＝不扣任何帳戶
   $('#dlgReimbForm .title').textContent = t ? '編輯待報銷' : '新增待報銷';
   $('#rfName').value = t ? (t.note || '') : '';
   $('#rfAmount').value = t ? t.amount : '';
@@ -3822,7 +3822,7 @@ function openReimbForm(id = null) {
   $('#btnRfDelete').hidden = !t;
   const draw = () => {
     $('#rfAccts').innerHTML = accts.map(a => `<button class="wallet-chip with-ico ${a.id === rfForm.account ? 'active' : ''}" data-rf="${a.id}">${acctIconHtml(a, 18)} ${escapeHtml(a.name)}</button>`).join('');
-    $$('#rfAccts [data-rf]').forEach(b => { b.onclick = () => { rfForm.account = b.dataset.rf; draw(); }; });
+    $$('#rfAccts [data-rf]').forEach(b => { b.onclick = () => { rfForm.account = rfForm.account === b.dataset.rf ? '' : b.dataset.rf; draw(); }; });   // 再點一次取消
   };
   draw();
   openDialog('dlgReimbForm');

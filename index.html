@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=71" />
+<link rel="stylesheet" href="styles.css?v=72" />
 </head>
 <body>
 
@@ -695,7 +695,7 @@
       <div class="form-row"><select id="rfTag"></select></div>
       <div class="form-label">日期</div>
       <div class="form-row"><input id="rfDate" type="date" /></div>
-      <div class="form-label">付款帳戶</div>
+      <div class="form-label">付款帳戶（款項已含在期初金額者免選）</div>
       <div class="wallet-chips st-accts" id="rfAccts"></div>
       <button class="btn-primary" id="btnRfSave" style="margin-top:14px">儲存</button>
       <button class="btn-danger-ghost" id="btnRfDelete" hidden>刪除</button></div>
@@ -1070,8 +1070,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=71"></script>
-<script type="module" src="cloud.js?v=71"></script>
+<script src="app.js?v=72"></script>
+<script type="module" src="cloud.js?v=72"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
