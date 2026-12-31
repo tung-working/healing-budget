@@ -3799,13 +3799,13 @@ function renderReimb() {
   const sum = round2(sel.reduce((s2, t) => s2 + t.amount, 0)), all = round2(list.reduce((s2, t) => s2 + t.amount, 0));
   el.innerHTML = `<div class="card" style="margin:0">
     <div class="card-head"><div class="card-title">待報銷</div><small class="muted">合計 <b class="exp">$${fmt(all)}</b></small></div>
-    ${list.map(t => `<label class="rb-row"><input type="checkbox" data-rb="${t.id}" ${reimbSel.has(t.id) ? 'checked' : ''} />
-      <span class="rb-nm" data-rbedit="${t.id}">${escapeHtml(t.note || t.tag)}<small>${t.date.slice(5).replace('-', '/')}・${escapeHtml(t.tag)}</small></span><b>$${fmt(t.amount)}</b></label>`).join('')}
+    ${list.map(t => { const ac = state.accounts.find(x => x.id === t.account); return `<div class="rb-row"><label class="rb-cb"><input type="checkbox" data-rb="${t.id}" ${reimbSel.has(t.id) ? 'checked' : ''} /></label>
+      <div class="rb-edit" data-rbedit="${t.id}"><span class="rb-nm">${escapeHtml(t.note || t.tag)}<small>${t.date.slice(5).replace('-', '/')}・${escapeHtml(t.tag)}・${ac ? escapeHtml(ac.name) : '未扣帳戶'}</small></span><b>$${fmt(t.amount)}</b><span class="rb-pen">✎</span></div></div>`; }).join('')}
     <button class="btn-primary" id="btnReimbIn" ${sel.length ? '' : 'disabled'} style="margin-top:10px">已報銷入帳（${sel.length} 筆 $${fmt(sum)}）</button>
   </div>`;
   el.querySelectorAll('[data-rb]').forEach(cb => { cb.onchange = () => { cb.checked ? reimbSel.add(cb.dataset.rb) : reimbSel.delete(cb.dataset.rb); renderReimb(); }; });
   $('#btnReimbIn').onclick = () => openReimbIn(sel.map(t => t.id), sum);
-  el.querySelectorAll('[data-rbedit]').forEach(n => { n.onclick = (e) => { e.preventDefault(); openReimbForm(n.dataset.rbedit); }; });
+  el.querySelectorAll('[data-rbedit]').forEach(n => { n.onclick = () => openReimbForm(n.dataset.rbedit); });
 }
 let rfForm = null;
 function openReimbForm(id = null) {
@@ -3836,6 +3836,7 @@ function saveReimbForm() {
   if (rfForm.id) {
     const t = state.transactions.find(x => x.id === rfForm.id);
     Object.assign(t, data);
+    if (!data.account) delete t.account;   // 改成不扣帳戶
   } else {
     const w = currentWallet !== 'all' && state.wallets.some(x => x.id === currentWallet) ? currentWallet : (state.wallets[0] || {}).id || '';
     state.transactions.push({ id: uid(), wallet: w, ...data, reimb: { status: 'pending' } });
