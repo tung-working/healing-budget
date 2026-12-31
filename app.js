@@ -3625,7 +3625,7 @@ function renderAcctForm() {
   $('#afIcon').innerHTML = acctIconHtml(preview, 64);
   $$('#afType button').forEach(b => b.classList.toggle('active', b.dataset.t === acctForm.type));
   const isCard = acctForm.type === 'card';
-  $('#afOpenLbl').textContent = isCard ? '目前已經欠多少（沒有就留空）' : '目前餘額（初始金額）';
+  $('#afOpenLbl').textContent = isCard ? '目前未繳金額（開始記帳前已刷、尚未繳的金額）' : '目前餘額（初始金額）';
   $('#afCardFields').hidden = !isCard;
 }
 function saveAcctForm() {
