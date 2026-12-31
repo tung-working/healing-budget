@@ -1452,9 +1452,11 @@ function renderCalcDisplay() {
   const el = $('#calcDisplay');
   el.classList.remove('income', 'expense');
   el.classList.add(entryType);
+  const ok = $('#btnSave'); if (ok) ok.textContent = calcHasOp() ? '=' : 'OK';   // 有算式先按＝算出答案
   el.textContent = '$' + (calcExpr ? calcExpr.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−') : fmt(v));
 }
 
+const calcHasOp = () => /\d[+\-*\/]\d/.test(calcExpr);
 function evalCalc(expr) {
   if (!expr) return 0;
   if (!/^[0-9+\-*\/.]+$/.test(expr)) return 0;
@@ -2223,7 +2225,7 @@ function bindEvents() {
   $$('#gdKind button').forEach(b => { b.onclick = () => { gdKind = b.dataset.k; $$('#gdKind button').forEach(x => x.classList.toggle('active', x === b)); }; });
 
   // 紀錄彈窗
-  $('#btnSave').onclick = saveEntry;
+  $('#btnSave').onclick = () => { if (calcHasOp()) { calcExpr = String(evalCalc(calcExpr)); renderCalcDisplay(); } else saveEntry(); };
   $('#btnDelete').onclick = deleteEntry;
   $$('#typeToggle button').forEach(b => {
     b.onclick = () => {
