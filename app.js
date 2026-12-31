@@ -647,7 +647,7 @@ function txAll() {
 // === 首頁 render
 // ============================================
 const HOME_PARTS = [
-  { k: 'wallets', name: '錢包快捷鈕' }, { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'cards', name: '信用卡繳款' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
+  { k: 'wallets', name: '錢包快捷鈕' }, { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'cards', name: '信用卡繳款' }, { k: 'reimb', name: '待報銷' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
 { k: 'recent', name: '最近交易' },
 ];
 function applyHomeParts() {
@@ -731,6 +731,24 @@ function renderHomeCards() {
   el.querySelectorAll('[data-hc]').forEach(r => { r.onclick = () => { acctViewSel = r.dataset.hc; switchView('accounts'); }; });
   $('#btnHomeCardsAll').onclick = () => switchView('accounts');
 }
+// 首頁：待報銷（沒有就整張不出現）
+function renderHomeReimb() {
+  const card = $('#homeReimbCard'); if (!card) return;
+  const list = reimbPending();
+  if (!list.length || (state.homeHidden || []).includes('reimb')) { card.hidden = true; return; }
+  card.hidden = false;
+  const m = (v) => state.hideBalance ? '✱✱✱' : '$' + fmt(v);
+  const sum = round2(list.reduce((x, t) => x + t.amount, 0));
+  $('#homeReimb').innerHTML = list.slice(0, 5).map(t => `<div class="hc-line">
+      <span class="hc-date">${t.date.slice(5).replace('-', '/')}</span>
+      <span class="hc-nm">${escapeHtml(t.note || t.tag)}</span>
+      <span class="hc-amt">${m(t.amount)}</span>
+    </div>`).join('') + (list.length > 5 ? `<div class="hc-more">還有 ${list.length - 5} 筆</div>` : '') +
+    `<div class="rc-net">合計 ${list.length} 筆 <b class="exp">${m(sum)}</b></div>`;
+  const open = () => { reimbTab = 'pending'; renderReimb(); openDialog('dlgReimbList'); };
+  $('#homeReimb').onclick = open;
+  $('#btnHomeReimbAll').onclick = open;
+}
 function renderHomeBooks() {
   const card = $('#homeBooksCard'); if (!card) return;
   const list = (typeof books !== 'undefined' && cloudUser) ? books : [];
@@ -757,6 +775,7 @@ function renderHomeBooks() {
 function renderHome() {
   applyHomeParts();
   renderHomeCards();
+  renderHomeReimb();
   renderHomeLoans();
   renderHomeBooks();
   // 錢包 chips

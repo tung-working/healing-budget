@@ -993,3 +993,6 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .hm-mv button { width: 30px; height: 22px; border-radius: 7px; background: var(--hover); color: var(--blue-deep); font-size: 11px; line-height: 22px; }
 .hm-mv button:disabled { opacity: .25; }
 .hm-fix { width: 30px; font-size: 11px; color: var(--ink-mute); text-align: center; }
+
+#homeReimb { cursor: pointer; }
+.hc-more { font-size: 12px; color: var(--ink-mute); padding: 4px 0; }
