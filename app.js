@@ -1500,7 +1500,13 @@ function saveEntry() {
   }
   if (editingId) {
     const i = state.transactions.findIndex(t => t.id === editingId);
-    if (i >= 0) { const o = state.transactions[i]; state.transactions[i] = o.link ? { ...o, ...data } : data; if (!data.reimb) delete state.transactions[i].reimb; }
+    if (i >= 0) {
+      const o = state.transactions[i], partner = transferPartner(o);
+      state.transactions[i] = o.link ? { ...o, ...data } : data;
+      if (!data.reimb) delete state.transactions[i].reimb;
+      if (o.pair) state.transactions[i].pair = o.pair;
+      if (partner) { partner.amount = data.amount; partner.date = data.date; }
+    }
   } else {
     state.transactions.push(data);
   }
@@ -1514,13 +1520,28 @@ function saveEntry() {
   else if (currentView === 'accounts') renderAccountsView();
 }
 
+function transferPartner(t) {
+  if (!t || t.tag !== '轉帳') return null;
+  if (t.pair) return state.transactions.find(x => x.pair === t.pair && x.id !== t.id) || null;
+  if (t.link || t.reimbIn) return null;
+  const want = t.type === 'expense' ? 'income' : 'expense';
+  const nameOf = (x) => { const a = state.accounts.find(y => y.id === x.account) || state.wallets.find(y => y.id === x.wallet); return a ? a.name : null; };
+  const c = state.transactions.filter(x => x.id !== t.id && x.tag === '轉帳' && !x.pair && !x.link && !x.reimbIn && x.type === want && x.date === t.date && Math.abs(x.amount - t.amount) < 0.005);
+  const named = c.filter(x => {
+    const out = t.type === 'expense' ? t : x, inn = t.type === 'expense' ? x : t;
+    return out.note === `轉到 ${nameOf(inn)}` || inn.note === `從 ${nameOf(out)}`;
+  });
+  const pick = named.length ? named : c;
+  return pick.length === 1 ? pick[0] : null;
+}
 function deleteEntry() {
   if (!editingId) return;
-  if (!confirm('確定要刪除這筆紀錄？')) return;
   const gone = state.transactions.find(t => t.id === editingId);
+  const partner = transferPartner(gone);
+  if (!confirm(partner ? '確定要刪除這筆轉帳？轉出與轉入兩筆紀錄會一起刪除。' : '確定要刪除這筆紀錄？')) return;
   if (gone && gone.rec) { const r = (state.recurring || []).find(x => x.id === gone.rec); if (r) { r.skip = r.skip || []; r.skip.push(gone.date.slice(0, 7)); } }
   if (gone && gone.reimbIn) state.transactions.forEach(t => { if (gone.reimbIn.includes(t.id) && t.reimb) t.reimb = { status: 'pending' }; });
-  state.transactions = state.transactions.filter(t => t.id !== editingId);
+  state.transactions = state.transactions.filter(t => t.id !== editingId && !(partner && t.id === partner.id));
   saveData();
   closeDialog('dlgEntry');
   toast('已刪除');
@@ -1965,8 +1986,9 @@ function saveTransfer() {
   // 付款方式之間（繳卡費、儲值）不算進任何錢包；錢包之間不動付款方式
   const f = trKind === 'account' ? { wallet: '', account: fromId } : { wallet: fromId };
   const t = trKind === 'account' ? { wallet: '', account: toId } : { wallet: toId };
-  state.transactions.push({ id: uid(), ...f, type: 'expense', amount: amt, tag: '轉帳', note: `轉到 ${toName}`, date });
-  state.transactions.push({ id: uid(), ...t, type: 'income', amount: amt, tag: '轉帳', note: `從 ${fromName}`, date });
+  const pair = 'p' + uid();
+  state.transactions.push({ id: uid(), ...f, type: 'expense', amount: amt, tag: '轉帳', note: `轉到 ${toName}`, date, pair });
+  state.transactions.push({ id: uid(), ...t, type: 'income', amount: amt, tag: '轉帳', note: `從 ${fromName}`, date, pair });
   saveData();
   closeDialog('dlgTransfer');
   toast('轉帳完成');
@@ -2436,11 +2458,13 @@ window.App = {
     books = list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
     if (currentBookId && !books.find(b => b.id === currentBookId)) currentBookId = null;
     if (currentView === 'shared') renderShared();
+    if (currentView === 'home') renderHomeBooks();
   },
   onBookItems(id, items) {
     bookItems[id] = items;
     reconcileOwedTx(id);
     if (currentView === 'shared') renderShared();
+    if (currentView === 'home') renderHomeBooks();
   },
 };
 function cacheCloud() { if (cloudUser) try { localStorage.setItem('hb-cloud-' + cloudUser.uid, JSON.stringify(state)); } catch {} }
