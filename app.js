@@ -647,7 +647,7 @@ function txAll() {
 // === 首頁 render
 // ============================================
 const HOME_PARTS = [
-  { k: 'wallets', name: '錢包快捷鈕' }, { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'cards', name: '信用卡繳款' }, { k: 'reimb', name: '待報銷' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
+  { k: 'wallets', name: '錢包快捷鈕' }, { k: 'today', name: '今日收支' }, { k: 'month', name: '本月總覽（含預算）' }, { k: 'cards', name: '信用卡繳款' }, { k: 'reimb', name: '待報銷' }, { k: 'recur', name: '固定收支' }, { k: 'inst', name: '信用卡分期' }, { k: 'loans', name: '借貸' }, { k: 'books', name: '分帳／共享帳本' },
 { k: 'recent', name: '最近交易' },
 ];
 function applyHomeParts() {
@@ -749,6 +749,41 @@ function renderHomeReimb() {
   $('#homeReimb').onclick = open;
   $('#btnHomeReimbAll').onclick = open;
 }
+// 首頁：本月固定收支（已入帳／未到期）
+function renderHomeRecur() {
+  const card = $('#homeRecurCard'); if (!card) return;
+  const list = (state.recurring || []).filter(r => r.active !== false);
+  if (!list.length || (state.homeHidden || []).includes('recur')) { card.hidden = true; return; }
+  card.hidden = false;
+  const today = todayISO(), ym = today.slice(0, 7), [y, m] = ym.split('-').map(Number), last = new Date(y, m, 0).getDate();
+  const mo = (v) => state.hideBalance ? '✱✱✱' : '$' + fmt(v);
+  const rows = list.map(r => ({ r, date: `${ym}-${String(Math.min(r.day || 1, last)).padStart(2, '0')}` })).sort((a, b) => a.date.localeCompare(b.date));
+  $('#homeRecur').innerHTML = rows.map(({ r, date }) => `<div class="hc-line">
+      <span class="hc-date">${m}/${Number(date.slice(8))}</span>
+      <span class="hc-nm">${escapeHtml(r.name)}<small class="hc-st">${date <= today ? '已入帳' : '未到期'}</small></span>
+      <span class="hc-amt ${r.type === 'income' ? 'inc' : 'exp'}">${r.type === 'income' ? '+' : '-'}${mo(r.amount)}</span>
+    </div>`).join('');
+  const open = () => { renderRecurring(); openDialog('dlgRecurList'); };
+  $('#homeRecur').onclick = open; $('#btnHomeRecurAll').onclick = open;
+}
+// 首頁：進行中的信用卡分期
+function renderHomeInst() {
+  const card = $('#homeInstCard'); if (!card) return;
+  const plans = instPlans().filter(p => p.left);
+  if (!plans.length || (state.homeHidden || []).includes('inst')) { card.hidden = true; return; }
+  card.hidden = false;
+  const today = todayISO(), mo = (v) => state.hideBalance ? '✱✱✱' : '$' + fmt(v);
+  $('#homeInst').innerHTML = plans.map(p => {
+    const nt = p.list.filter(t => t.date > today).sort((x, y) => x.date.localeCompare(y.date))[0], next = nt && nt.date;
+    return `<div class="hc-line">
+      <span class="hc-date">${next ? next.slice(5).replace('-', '/') : '—'}</span>
+      <span class="hc-nm">${escapeHtml(p.name)}<small class="hc-st">第 ${p.done}/${p.n} 期</small></span>
+      <span class="hc-amt exp">${mo(nt ? nt.amount : p.per)}</span>
+    </div>`;
+  }).join('');
+  const open = () => { renderInstallments(); openDialog('dlgInstList'); };
+  $('#homeInst').onclick = open; $('#btnHomeInstAll').onclick = open;
+}
 function renderHomeBooks() {
   const card = $('#homeBooksCard'); if (!card) return;
   const list = (typeof books !== 'undefined' && cloudUser) ? books : [];
@@ -776,6 +811,8 @@ function renderHome() {
   applyHomeParts();
   renderHomeCards();
   renderHomeReimb();
+  renderHomeRecur();
+  renderHomeInst();
   renderHomeLoans();
   renderHomeBooks();
   // 錢包 chips
@@ -1068,7 +1105,7 @@ function renderAccountsView() {
   if (!sel) { wrap.innerHTML = ''; return; }
   const list = state.transactions.filter(t => t.account === sel.id).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 30);
   wrap.innerHTML = `<div class="card" style="margin:0 16px 12px">
-    <div class="card-head"><div class="card-title" style="display:flex;align-items:center;gap:8px">${acctIconHtml(sel, 24)} ${escapeHtml(sel.name)} 的記錄</div></div>
+    <div class="card-head"><div class="card-title" style="display:flex;align-items:center;gap:8px">${acctIconHtml(sel, 24)} ${escapeHtml(sel.name)} 的記錄</div><small class="muted">本月消費 <b class="exp">${hide ? '✱✱✱' : '$' + fmt(round2(state.transactions.filter(t => t.account === sel.id && t.type === 'expense' && !isTransfer(t) && t.date.startsWith(todayISO().slice(0, 7))).reduce((x, t) => x + t.amount, 0)))}</b></small></div>
     ${list.length ? `<div class="tx-card">${list.map(t => txItemHtml(t)).join('')}</div>` : `<div class="empty" style="padding:10px 0"><p>還沒有記錄</p></div>`}
   </div>`;
   wrap.querySelectorAll('.tx-item').forEach(el => {
@@ -4121,31 +4158,38 @@ function renderCatStats(monthTx) {
 let cardStatOpen = null;
 function renderCardStats() {
   const el = $('#cardStatCard'); if (!el) return;
-  const cards = (state.accounts || []).filter(a => a.type === 'card');
-  if (!cards.length) { el.hidden = true; return; }
-  el.hidden = false;
+  const accts = ensureAccounts();
   const hide = state.hideBalance;
   const money = (v) => hide ? '✱✱✱' : '$' + fmt(Math.abs(v));
   const [y, m] = currentMonth.split('-').map(Number);
+  // 本月實際從各帳戶付出的消費（不含轉帳；分帳代付、報銷代墊照實際付款金額算）
+  const expOf = (fn) => state.transactions.filter(t => t.type === 'expense' && !isTransfer(t) && monthOf(t.date) === currentMonth && fn(t));
+  const groups = accts.map(a => ({ a, list: expOf(t => t.account === a.id) }));
+  const none = expOf(t => !t.account || !accts.some(a => a.id === t.account));
+  if (none.length) groups.push({ a: { id: '__none', name: '未指定帳戶', type: 'none' }, list: none });
+  const shown = groups.filter(g => g.list.length || g.a.type === 'card');
+  if (!shown.length) { el.hidden = true; return; }
+  el.hidden = false;
+  shown.forEach(g => { g.spent = round2(g.list.reduce((s2, t) => s2 + t.amount, 0)); });
+  shown.sort((p, q) => q.spent - p.spent);
   let totalSpent = 0;
-  const rows = cards.map(a => {
-    const list = state.transactions.filter(t => t.account === a.id && t.type === 'expense' && !isTransfer(t) && monthOf(t.date) === currentMonth);
-    const spent = list.reduce((s2, t) => s2 + t.amount, 0);
+  const rows = shown.map(({ a, list, spent }) => {
     totalSpent += spent;
-    const unpaid = Math.max(0, -accountBalance(a));
+    const isCard = a.type === 'card';
+    const unpaid = isCard ? Math.max(0, -accountBalance(a)) : 0;
     const pct = a.limit ? Math.min(100, Math.round(unpaid / a.limit * 100)) : 0;
     const open = cardStatOpen === a.id;
     return `<div class="cd-row" data-cd="${a.id}">
-      ${acctIconHtml(a, 34)}
+      ${a.type === 'none' ? '<span class="acct-badge emoji" style="width:34px;height:34px;font-size:18px">❔</span>' : acctIconHtml(a, 34)}
       <div class="cs-mid">
         <div class="cs-line"><b>${escapeHtml(a.name)}</b><small>${list.length} 筆</small><span class="exp">${money(spent)}</span></div>
         ${a.limit ? `<div class="bar"><i style="width:${Math.max(2, pct)}%"></i></div>` : ''}
-        <div class="cd-sub"><span>未繳 ${money(unpaid)}</span>${a.limit ? `<span>額度用了 ${pct}%</span>` : ''}${a.dueDay ? `<span>每月 ${a.dueDay} 號繳</span>` : ''}</div>
+        ${isCard ? `<div class="cd-sub"><span>未繳 ${money(unpaid)}</span>${a.limit ? `<span>額度用了 ${pct}%</span>` : ''}${a.dueDay ? `<span>每月 ${a.dueDay} 號繳</span>` : ''}</div>` : `<div class="cd-sub"><span>${a.type === 'none' ? '記帳時未選付款帳戶' : wType(a).name}</span></div>`}
       </div>
-    </div>${open ? (list.length ? `<div class="tx-card cs-items">${list.sort((p, q) => q.date.localeCompare(p.date)).map(t => txItemHtml(t)).join('')}</div>` : `<div class="bs-empty">${m} 月還沒刷這張</div>`) : ''}`;
+    </div>${open ? (list.length ? `<div class="tx-card cs-items">${list.sort((p, q) => q.date.localeCompare(p.date)).map(t => txItemHtml(t)).join('')}</div>` : `<div class="bs-empty">${m} 月尚無消費</div>`) : ''}`;
   }).join('');
   el.innerHTML = `
-    <div class="card-head"><div class="card-title">信用卡</div><small class="muted">${m} 月合計刷 <b class="exp">${money(totalSpent)}</b></small></div>
+    <div class="card-head"><div class="card-title">各帳戶消費</div><small class="muted">${m} 月合計 <b class="exp">${money(round2(totalSpent))}</b></small></div>
     ${rows}`;
   el.querySelectorAll('[data-cd]').forEach(r => { r.onclick = () => { cardStatOpen = cardStatOpen === r.dataset.cd ? null : r.dataset.cd; renderCardStats(); }; });
   el.querySelectorAll('.cs-items .tx-item').forEach(it => { it.onclick = () => { const tx = state.transactions.find(t => t.id === it.dataset.id); if (tx) openEntryDialog(tx); }; });
