@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=66" />
+<link rel="stylesheet" href="styles.css?v=67" />
 </head>
 <body>
 
@@ -294,20 +294,22 @@
         <button class="calc-key" data-k="7">7</button>
         <button class="calc-key" data-k="8">8</button>
         <button class="calc-key" data-k="9">9</button>
-        <button class="calc-key op" data-k="AC">AC</button>
+        <button class="calc-key op" data-k="/">÷</button>
         <button class="calc-key op" data-k="DEL">⌫</button>
         <button class="calc-key" data-k="4">4</button>
         <button class="calc-key" data-k="5">5</button>
         <button class="calc-key" data-k="6">6</button>
-        <button class="calc-key op" data-k="+">+</button>
-        <button class="calc-key op" data-k="-">−</button>
+        <button class="calc-key op" data-k="*">×</button>
+        <button class="calc-key op" data-k="AC">AC</button>
         <button class="calc-key" data-k="1">1</button>
         <button class="calc-key" data-k="2">2</button>
         <button class="calc-key" data-k="3">3</button>
+        <button class="calc-key op" data-k="-">−</button>
         <button class="calc-ok" id="btnSave">OK</button>
         <button class="calc-key" data-k="00">00</button>
         <button class="calc-key" data-k="0">0</button>
         <button class="calc-key" data-k=".">.</button>
+        <button class="calc-key op" data-k="+">+</button>
       </div>
     </div>
   </div>
@@ -1053,8 +1055,8 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=66"></script>
-<script type="module" src="cloud.js?v=66"></script>
+<script src="app.js?v=67"></script>
+<script type="module" src="cloud.js?v=67"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

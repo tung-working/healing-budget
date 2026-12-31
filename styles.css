@@ -660,7 +660,7 @@ input, textarea, select { font-family: inherit; font-size: 15px; color: var(--in
 .entry-bottom .calc-pad { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(4, 50px); gap: 7px; margin: 0; }
 .entry-bottom .calc-key { padding: 0; font-size: 21px; box-shadow: none; background: var(--hover); border-radius: 12px; }
 .entry-bottom .calc-key.op { background: var(--blue-soft); color: var(--blue-deep); font-size: 18px; }
-.calc-ok { grid-column: 4 / span 2; grid-row: 3 / span 2; border-radius: 14px; background: var(--blue); color: #fff; font-family: var(--font-round); font-size: 22px; font-weight: 700; box-shadow: 0 6px 14px rgba(91,141,198,.35); }
+.calc-ok { grid-column: 5; grid-row: 3 / span 2; border-radius: 14px; background: var(--blue); color: #fff; font-family: var(--font-round); font-size: 22px; font-weight: 700; box-shadow: 0 6px 14px rgba(91,141,198,.35); }
 .calc-ok:active { filter: brightness(.95); }
 @media (max-height: 700px) { .entry-bottom .calc-pad { grid-template-rows: repeat(4, 44px); } }
 .dialog.entry-sheet { overflow: hidden; padding-bottom: 0; }

@@ -1452,29 +1452,30 @@ function renderCalcDisplay() {
   const el = $('#calcDisplay');
   el.classList.remove('income', 'expense');
   el.classList.add(entryType);
-  el.textContent = '$' + (calcExpr || fmt(v));
+  el.textContent = '$' + (calcExpr ? calcExpr.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−') : fmt(v));
 }
 
 function evalCalc(expr) {
   if (!expr) return 0;
-  if (!/^[0-9+\-.]+$/.test(expr)) return 0;
+  if (!/^[0-9+\-*\/.]+$/.test(expr)) return 0;
   try {
-    let e = expr.replace(/[+\-.]+$/, '');
+    let e = expr.replace(/[+\-*\/.]+$/, '');
     if (!e) return 0;
-    return Number(Function('"use strict"; return (' + e + ')')()) || 0;
+    const v = Number(Function('"use strict"; return (' + e + ')')());
+    return isFinite(v) ? Math.round(v * 100) / 100 : 0;   // 除以 0 當 0；四捨五入到小數 2 位
   } catch { return 0; }
 }
 
 function calcKey(k) {
   if (k === 'AC') calcExpr = '';
   else if (k === 'DEL') calcExpr = calcExpr.slice(0, -1);
-  else if (k === '+' || k === '-') {
+  else if (k === '+' || k === '-' || k === '*' || k === '/') {
     if (!calcExpr) return;
-    if (/[+\-]$/.test(calcExpr)) calcExpr = calcExpr.slice(0, -1) + k;
+    if (/[+\-*\/]$/.test(calcExpr)) calcExpr = calcExpr.slice(0, -1) + k;   // 連按運算鍵＝換成新的
     else calcExpr += k;
   }
   else if (k === '.') {
-    const seg = calcExpr.split(/[+\-]/).pop();
+    const seg = calcExpr.split(/[+\-*\/]/).pop();
     if (!seg.includes('.')) calcExpr += (seg ? '.' : '0.');
   }
   else calcExpr += k;
