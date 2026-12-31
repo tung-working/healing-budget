@@ -3648,12 +3648,13 @@ const ACCT_BRANDS = [
   { k: 'master', t: '', bg: '#FFFFFF', bd: 1, g: 'card', m: /master/i, mc: 1 },
   { k: 'jcb', t: 'JCB', bg: '#FFFFFF', fg: '#0B4EA2', bd: 1, g: 'card', m: /jcb/i, s: 1, i: 1 },
   { k: 'amex', t: 'AMEX', bg: '#2E77BC', g: 'card', m: /amex|美國運通/i, s: 1 },
+  { k: 'uniopen', t: 'uni', bg: '#FFFFFF', bd: 1, g: 'card', m: /uniopen|統一.*聯名/i },
   { k: 'unionpay', t: '銀聯', bg: '#D7000F', g: 'card', m: /銀聯|union/i },
 ];
 const ACCT_EMOJI = ['💵', '👛', '🏦', '💳', '📱', '🪙', '🐷', '💰', '📈', '🏠', '🚗', '🎁', '✈️', '🛒', '🎓', '❤️'];
 const TYPE_EMOJI = { cash: '💵', bank: '🏦', epay: '📱', card: '💳', general: '👛' };
 function guessAcctIcon(name) { const b = ACCT_BRANDS.find(x => x.m && x.m.test(name)); return b ? 'b:' + b.k : ''; }
-const BRAND_LOGOS = new Set('alipay applepay bot cathay chb ctbc dbs easywallet esun feib first fubon googlepay hnb hsbc icash ipass jko kgi landbank linebank linepay master mega nextbank paypal pi post pxpay rakuten richart sc scsb sinopac skb taishin tcb twpay ubot visa wechat yuanta'.split(' '));
+const BRAND_LOGOS = new Set('uniopen alipay applepay bot cathay chb ctbc dbs easywallet esun feib first fubon googlepay hnb hsbc icash ipass jko kgi landbank linebank linepay master mega nextbank paypal pi post pxpay rakuten richart sc scsb sinopac skb taishin tcb twpay ubot visa wechat yuanta'.split(' '));
 function brandBadge(b, size) {
   if (BRAND_LOGOS.has(b.k)) return `<span class="acct-badge logo" style="width:${size}px;height:${size}px;background-image:url('logos/${b.k}.png?v=1')"></span>`;
   const fs = Math.round(size * (b.s ? (b.t.length > 5 ? .2 : .26) : (b.t.length > 2 ? .26 : .36)));
